@@ -14,14 +14,14 @@
 struct FootGoal {
     enum What {
         Go,        // to another room, by the way that leads there from this one
-        Kill,      // everybody who walks in this room
+        Kill,      // everybody of this kind in this room
         Take,      // the thing with this number, as in Player::items
         Shoot,     // the thing of this kind until it is gone
         ShootBeam, // the wall of light with this colour
         Use,       // the terminal: press these buttons
         Switches,  // the three that have to be lit at the same time
         Slime,     // to be covered with it
-        Heal,      // with what a pod on the wall has, if that is needed
+        Heal,      // if he needs it: in this other room are pods on the wall; then back again
         Win        // the last fight
     };
     struct Press {
@@ -60,7 +60,7 @@ class FootRobot {
     // Goals. True when it is reached.
     bool pursue(const Goal& g);
     bool go(int room);
-    bool kill();
+    bool kill(int type);  // those who can be reached
     bool take(int item);
     bool shootThing(foot::Object::Kind kind);
     bool shootBeam(int colour);
@@ -72,7 +72,11 @@ class FootRobot {
     void walkOrRide(const FloorPath::Wanted& wanted, uint32_t into, bool& there);
     bool ride() const;
     bool slime();
-    bool heal();
+    bool heal(int room);
+    bool detour_ = false;  // on the way to be healed
+    int healing_ = 0;      // pictures spent on it in this room
+    bool healHere();
+    bool shootGuns();
     bool fightBoss();
 
     // Walking
@@ -98,12 +102,20 @@ class FootRobot {
     int off(foot::Angle yaw) const;
 
     // Shooting
+    // The one he fights with, how much life all of them had when that changed, and for how long it has not. Only compared:
+    // they may be gone.
     const foot::Actor* enemy_ = nullptr;
+    int64_t enemyLife_ = 0;
+    int fighting_ = 0;
+    const foot::Actor* leaveAlone_ = nullptr;
+    int leaveUntil_ = 0;
+    int64_t livesLeft() const;
     int64_t lastLife_ = 0;
     int useless_ = 0;  // pictures without any effect
     const foot::Actor* pickEnemy(double far) const;
     bool draw();  // the gun; false while he has none in his hand
     void fight(const foot::Actor& a);
+    bool isBad(Spot s) const;
     bool shootAt(Spot s, double height, bool round, int64_t life);
     bool canHit(Spot from, double floor, Spot s, double height, bool round) const;
 

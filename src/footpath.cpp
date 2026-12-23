@@ -72,6 +72,9 @@ void FloorPath::look(foot::World& w, uint32_t into, double radius) {
     };
     const std::vector<Offset> body = ring(radius), wide = ring(radius + WIDE);
     static constexpr Look NOTHING{false, false, false, 0};
+    // The middle of a narrow way is best.
+    const bool deadly = std::ranges::any_of(looks, &Look::danger);
+    const std::vector<Offset> rings[] = {ring(6), ring(9), ring(12), ring(16), ring(20)};
     for (int cz = 0; cz < h_; cz++)
         for (int cx = 0; cx < w_; cx++) {
             Cell& c = cells_[(size_t)(cz * w_ + cx)];
@@ -90,11 +93,13 @@ void FloorPath::look(foot::World& w, uint32_t into, double radius) {
                 c.stands &= l.walks && !l.danger;
                 c.low |= l.low;
                 c.top = std::max(c.top, l.height);
-                if (l.danger) c.cost = 60;
             }
+            if (deadly)
+                for (const std::vector<Offset>& r : rings)
+                    if (std::ranges::any_of(r, [&](const Offset& o) { return around(o).danger; })) c.cost += 40;
             for (const Offset& o : wide) {
                 const Look& l = around(o);
-                if (!l.walks || l.danger) c.cost = std::max(c.cost, l.danger ? 60 : 8);
+                if (!l.walks) c.cost = std::max(c.cost, 8);
             }
             const Colour::Kind k = w.room().colours[c.colour].kind;
             if (c.low) c.cost += 20;

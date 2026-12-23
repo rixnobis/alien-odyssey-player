@@ -18,6 +18,7 @@ constexpr int PC_KEYS[KEYS] = {72, 77, 75, 80, 29, 57, 44, 42, 56, 2, 45, 30};  
 constexpr double GUN_HEIGHT = 48;
 constexpr double FIGHTS = 700;  // from here on
 constexpr int REPLAN = 6;  // pictures
+constexpr Fix HURT = fix(28);  // of 50: needs to be healed
 
 double units(Fix f) { return f / 65536.0; }
 Spot spot(const Actor& a) { return {units(a.x), units(a.z)}; }
@@ -54,7 +55,7 @@ void FootRobot::next() {
     pressed_ = 0;
     presses_ = -1;
     noWay_ = 0;
-    lower_ = false;
+    lower_ = detour_ = false;
     bad_.clear();
     way_.clear();
     useless_ = 0;
@@ -85,6 +86,7 @@ void FootRobot::frame(World& w, Input& input) {
         room_ = w.roomNumber;
         way_.clear();
         bad_.clear();
+        healing_ = 0;
         still_ = 0;
     }
     moved_ = apart(last_, here());
@@ -111,20 +113,21 @@ bool FootRobot::pursue(const Goal& g) {
             fight(*a);
             return false;
         }
-    if (g.what != Goal::Go && w_->roomNumber != goalRoom_) {  // he was thrown out, or pushed
+    if (!g.hurry && g.what != Goal::Win && (shootGuns() || healHere())) return false;
+    if (g.what != Goal::Go && g.what != Goal::Heal && w_->roomNumber != goalRoom_) {  // he was thrown out, or pushed
         go(goalRoom_);
         return false;
     }
     switch (g.what) {
         case Goal::Go: return go(g.number);
-        case Goal::Kill: return kill();
+        case Goal::Kill: return kill(g.number);
         case Goal::Take: return take(g.number);
         case Goal::Shoot: return shootThing((Object::Kind)g.number);
         case Goal::ShootBeam: return shootBeam(g.number);
         case Goal::Use: return use(g);
         case Goal::Switches: return switches();
         case Goal::Slime: return slime();
-        case Goal::Heal: return heal();
+        case Goal::Heal: return heal(g.number);
         case Goal::Win: return fightBoss();
     }
     return false;
@@ -158,16 +161,16 @@ bool FootRobot::go(int room) {
     return false;
 }
 
-bool FootRobot::kill() {
+bool FootRobot::kill(int type) {
     std::vector<const Actor*> alive;
     for (const auto& a : w_->actors())
-        if (a && isFighter(*a) && !(a->flags & Actor::DEAD) && a->life > 0) alive.push_back(a.get());
+        if (a && a->type == type && !(a->flags & Actor::DEAD) && a->life > 0) alive.push_back(a.get());
     if (alive.empty()) return true;
     bool there = false;
     walk([&](Spot at, int) {
         return std::ranges::any_of(alive, [&](const Actor* a) {
             const double d = apart(at, spot(*a));
-            return d > 60 && d < FIGHTS - 50 && w_->sees(fixed(at.x), fixed(at.z), a->x, a->z);
+            return d > 60 && d < FIGHTS - 50 && !isBad(at) && w_->sees(fixed(at.x), fixed(at.z), a->x, a->z);
         });
     }, 0, there);
     return noWay_ > 2;  // somebody can be behind a wall
@@ -253,6 +256,7 @@ bool FootRobot::switches() {
     if (lower_) press_ = 0;
     if (apart(here(), spot(s.x, s.z)) < units(s.radius) + 9.5) {
         press(USE);
+        news = "switch " + std::to_string(press_);
         press_++;
     }
     return false;
@@ -308,7 +312,66 @@ bool FootRobot::slime() {
     return false;
 }
 
-bool FootRobot::heal() { return true; }
+// Goes to a room with pods and back, if he needs that.
+bool FootRobot::heal(int room) {
+    if (!detour_ && w_->roomNumber == goalRoom_) {
+        if (me_->life > HURT) return true;
+        detour_ = true;
+    }
+    if (detour_ && w_->roomNumber == room) detour_ = false;  // healHere() was done with it
+    return go(detour_ ? room : goalRoom_) && !detour_;
+}
+
+// Shoots a pod open if what is in it is not wasted, and goes for the globe. False when there is nothing to do.
+bool FootRobot::healHere() {
+    if (healing_ > 500) return false;  // in this room it does not work
+    bool there = false;
+    if (const Actor* globe = w_->find(Actor::GLOBE); globe && me_->life < fix(45)) {
+        healing_++;
+        const Spot s = spot(*globe);
+        if (!walkNear(s, 9, there)) return false;
+        if (there) press(FORWARD), turnTo(yawTo(s));
+        return true;
+    }
+    constexpr int PURPLE = 1;
+    const bool works = w_->find(Actor::HEAL) != nullptr;  // the last one still does, so wait before the next
+    for (const Object& o : w_->room().objects) {
+        const auto* const p = std::get_if<WallPod>(&o.is);
+        if (o.kind != Object::WALL_POD || !p || p->state != 0) continue;
+        if (me_->life > (p->kind == PURPLE ? HURT : fix(40))) continue;
+        healing_++;
+        if (works) return true;
+        const Spot s = spot(p->x, p->z);
+        // The globe does not stay for long, and there can be a door in between that only opens when he comes near.
+        if (apart(here(), s) > 200 && walkNear(s, 190, there)) return true;
+        noWayUntil_ = 0;
+        return shootAt(s, units(p->y), true, p->life);
+    }
+    return false;
+}
+
+// Those that hang on the walls and shoot at him, if he can hit them from here.
+bool FootRobot::shootGuns() {
+    constexpr int OPEN = 2, BROKEN = 3;  // states, the first of one behind a flap, the other of one that looks around
+    constexpr double NEAR = 450, SAFE = 700;  // the second only shoots at who is nearer than its range
+    const double level = units(me_->y) + GUN_HEIGHT;  // nobody asks how high they are
+    for (const Object& o : w_->room().objects) {
+        Spot s;
+        Fix life = 0;
+        double near = NEAR;
+        if (const auto* b = std::get_if<BeamGun>(&o.is); b && o.kind == Object::BEAM_GUN && b->state == OPEN) {
+            s = spot(b->x, b->z);
+            life = b->life;
+        } else if (const auto* g = std::get_if<ScanGun>(&o.is); g && o.kind == Object::SCAN_GUN && g->state != BROKEN) {
+            s = spot(g->x, g->z);
+            life = g->life;
+            near = SAFE;
+        }
+        if (life > 0 && apart(here(), s) < near && canHit(here(), units(me_->y), s, level, false) && !isBad(here()))
+            return shootAt(s, level, false, life);
+    }
+    return false;
+}
 
 bool FootRobot::fightBoss() {
     const Actor* const boss = w_->find(Actor::BOSS);
@@ -334,9 +397,12 @@ void FootRobot::lookAtFloor(uint32_t into, double radius) {
         if (a->radius) floor_.avoid(spot(*a), units(a->radius) + 14, 300);
         else if (isRobot(*a)) floor_.avoid(spot(*a), 40, 60);
     }
-    for (const Object& o : w_->room().objects)
+    for (const Object& o : w_->room().objects) {
         if (const auto* m = std::get_if<FloorMine>(&o.is); m && o.kind == Object::MINE)
             floor_.avoid(spot(m->x, m->z), units(m->trigger) + 8, 1000);
+        if (const auto* g = std::get_if<ScanGun>(&o.is); g && o.kind == Object::SCAN_GUN && g->life > 0)
+            floor_.avoid(spot(g->x, g->z), units(g->range), 10);
+    }
     for (Spot s : bad_) floor_.avoid(s, 14, 400);
 }
 
@@ -390,10 +456,11 @@ void FootRobot::follow() {
     while (way_.size() > 1 && apart(here(), way_[0]) < 6) way_.erase(way_.begin());
     if (way_.empty()) return;
     size_t to = 0;
-    while (to + 1 < way_.size() && apart(here(), way_[to + 1]) < 200 && floor_.straight(here(), way_[to + 1])) to++;
+    const double far = deadlyNear(30) ? 40 : 200;
+    while (to + 1 < way_.size() && apart(here(), way_[to + 1]) < far && (far < 50 || floor_.straight(here(), way_[to + 1]))) to++;
     const Spot s = way_[to];
     const int o = std::abs(off(yawTo(s)));
-    turnTo(yawTo(s), 0x500);
+    turnTo(yawTo(s), 0x480);
     bool low = floor_.low(here());
     for (size_t i = 0; i < way_.size() && apart(here(), way_[i]) < 30; i++) low |= floor_.low(way_[i]);
     if (low) press(CROUCH);
@@ -448,9 +515,10 @@ const Actor* FootRobot::pickEnemy(double far) const {
     double nearest = far;
     for (const auto& a : w_->actors()) {
         if (!a || a->flags & Actor::DEAD) continue;
+        if (a.get() == leaveAlone_ && clock_ < leaveUntil_) continue;
         const bool robot = isRobot(*a);
         if (!robot && !(isFighter(*a) && a->life > 0)) continue;
-        const double d = apart(here(), spot(*a)) * (robot ? 2.5 : 1);
+        const double d = apart(here(), spot(*a)) * (robot ? 1.8 : 1);
         if (d >= nearest || !w_->sees(me_->x, me_->z, a->x, a->z)) continue;
         best = a.get();
         nearest = d;
@@ -464,8 +532,33 @@ bool FootRobot::draw() {
     return false;
 }
 
+// Of all enemies here together.
+int64_t FootRobot::livesLeft() const {
+    int64_t sum = 0;
+    for (const auto& a : w_->actors()) {
+        if (a && isFighter(*a)) sum += a->life + static_cast<const Fighter3D&>(*a).shield;
+        if (a && a->type == Actor::BOSS) sum += a->life;
+    }
+    for (const Object& o : w_->room().objects) {
+        if (const auto* r = std::get_if<Robot3D>(&o.is)) sum += r->life;
+        if (const auto* r = std::get_if<RobotGunner>(&o.is)) sum += r->life;
+    }
+    return sum;
+}
+
 void FootRobot::fight(const Actor& a) {
     if (!draw()) return;
+    // A wall can be between them that only stops shots: then he goes on and tries it later from somewhere else.
+    if (const int64_t left = livesLeft(); &a != enemy_ || left != enemyLife_) {
+        enemy_ = &a;
+        enemyLife_ = left;
+        fighting_ = 0;
+    } else if (++fighting_ > 70) {
+        leaveAlone_ = &a;
+        leaveUntil_ = clock_ + 100;
+        enemy_ = nullptr;
+        bad_.push_back(here());
+    }
     // A step that has begun goes on, so he must not turn in it beside something deadly.
     if (moved_ < 1 || !deadlyNear(80)) turnTo(yawTo(spot(a)));
     press(FIRE);
@@ -482,12 +575,15 @@ bool FootRobot::canHit(Spot from, double floor, Spot s, double height, bool roun
     return std::abs(height - floor - GUN_HEIGHT) < d * 0.15 && yaw > 0x500 && yaw < 0xfb00;
 }
 
+bool FootRobot::isBad(Spot s) const {
+    return std::ranges::any_of(bad_, [&](Spot b) { return apart(s, b) < 25; });
+}
+
 bool FootRobot::shootAt(Spot s, double height, bool round, int64_t life) {
     if (life != lastLife_) useless_ = 0;
     lastLife_ = life;
     auto good = [&](Spot at, double floor) {
-        return canHit(at, floor, s, height, round) &&
-               std::ranges::none_of(bad_, [&](Spot b) { return apart(at, b) < 25; });
+        return canHit(at, floor, s, height, round) && !isBad(at);
     };
     if (good(here(), units(me_->y))) {
         if (!draw()) return true;
