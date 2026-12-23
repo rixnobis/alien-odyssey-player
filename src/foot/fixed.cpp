@@ -1,4 +1,4 @@
-// The 3D library's arithmetic. Every rounding in here is the original's.
+// The 3D library's arithmetic (see the notice in render.cpp). Every rounding in here is the original's.
 #include "fixed.h"
 
 #include <array>
@@ -127,8 +127,8 @@ Matrix inverse(const Matrix& a) {
 
 // ---- directions and curves ----
 
-// The angle of a direction, 0 along z and a quarter along x. So close to an axis that the quotient is 1 it is a half turn
-// off, as in the original.
+// The angle of a direction, 0 along z and a quarter along x. So close to an axis that the quotient is 1 it is a half
+// turn off, as in the original.
 static Angle direction(Fix x, Fix z) {
     auto part = [&](Fix side) { return arcSine(divide(side < 0 ? subtract(0, side) : side, length(x, z)) / 2); };
     if (x >= 0 && z > 0) return part(x);
