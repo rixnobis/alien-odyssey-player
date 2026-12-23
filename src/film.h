@@ -28,8 +28,10 @@ class Mask {
 
 class Film {
   public:
-    // `base` is added to every colour: the game lets videos in a row use the two halves of the palette in turn.
-    bool open(const GameData& d, const std::string& name, uint8_t base = 0);
+    // `swapHalves`: every new palette goes into the half of the palette that the pictures before it do not use. Colour
+    // SPARE is in neither of them, and white.
+    static constexpr uint8_t SPARE = 128;
+    bool open(const GameData& d, const std::string& name, bool swapHalves = false);
     void close();
     bool isOpen() const { return !file_.empty(); }
 
@@ -56,7 +58,9 @@ class Film {
     std::vector<Block> video_, masks_, sounds_;
     size_t videoAt_ = 0, maskAt_ = 0, soundAt_ = 0;
     uint32_t length_ = 0, nextTime_ = 0;
-    uint8_t base_ = 0;
+    uint8_t base_ = 0;  // added to every colour
+    bool swap_ = false;
+    int palettes_ = 0;
     bool pictures_ = false;
     int history_[2][2] = {};
 

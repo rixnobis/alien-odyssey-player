@@ -139,20 +139,24 @@ int Font::width(std::string_view s) const {
     return w;
 }
 
-void drawText(Canvas& c, const Font& f, std::string_view text, int x, int y, Align align, uint8_t colour,
-              const Shade& shade, int level) {
-    int room = align == Align::Left ? c.w - x : c.w;
+std::vector<std::string_view> Font::wrap(std::string_view text, int room) const {
     std::vector<std::string_view> lines;
     for (size_t at = 0; at < text.size();) {
         size_t end = at, fits = at;
-        while (end < text.size()) {
-            size_t next = std::min(text.find(' ', end + 1), text.size());
-            if (fits > at && f.width(text.substr(at, next - at)) > room) break;
+        while (end < text.size() && (end == at || text[end] != '\n')) {
+            size_t next = std::min(text.find_first_of(" \n", end + 1), text.size());
+            if (fits > at && width(text.substr(at, next - at)) > room) break;
             fits = end = next;
         }
         lines.push_back(text.substr(at, fits - at));
         at = fits + 1;
     }
+    return lines;
+}
+
+void drawText(Canvas& c, const Font& f, std::string_view text, int x, int y, Align align, uint8_t colour,
+              const Shade& shade, int level) {
+    std::vector<std::string_view> lines = f.wrap(text, align == Align::Left ? c.w - x : c.w);
     if (align == Align::Middle) y -= (int)lines.size() * f.line / 2;
     for (std::string_view l : lines) {
         int at = align == Align::Left ? x : x - f.width(l) / 2;

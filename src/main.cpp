@@ -14,6 +14,7 @@
 #include "forest.h"
 #include "imgui.h"
 #include "robot.h"
+#include "story.h"
 
 #ifdef _WIN32
 #include <io.h>
@@ -29,6 +30,7 @@ void usage(const char* self) {
                  "usage: %s [--gamedata <folder or disc image>]... [action] [options]\n"
                  "actions\n"
                  "  (none)               open the launcher\n"
+                 "  --play               the game from its first video, as far as it goes\n"
                  "  --forest             the chase through the forest, with its opening and closing videos\n"
                  "  --video <file>       one video, such as FOREST/VIDEO/FA01.BRP\n"
                  "  --selftest           check what can be checked without the game\n"
@@ -102,6 +104,7 @@ struct Saved : Settings {
             if (key == "square-pixels") squarePixels = n != 0;
             if (key == "language") language = std::clamp(n, 0, LANGUAGES - 1);
             if (key == "expert") hard = n != 0;
+            if (key == "subtitles") subtitles = n != 0;
         }
     }
 
@@ -109,7 +112,7 @@ struct Saved : Settings {
         std::ofstream out(path);
         for (const std::string& f : folders) out << "folder " << f << "\n";
         out << "sound " << sound << "\nmusic " << music << "\nsquare-pixels " << squarePixels << "\nlanguage "
-            << language << "\nexpert " << hard << "\n";
+            << language << "\nexpert " << hard << "\nsubtitles " << subtitles << "\n";
     }
 };
 
@@ -184,10 +187,14 @@ class Player {
 
     void playVideo(const std::string& name) {
         Stage s(host, settings);
-        s.needFont("GLOBAL/FONT2.BIN");
-        s.needShade("FOREST/DATA/TRANSPAR.BIN");
-        s.needText("FOREST/DATA/FOREST.TXT");
-        s.playFilm(name);
+        s.playFilm(name, {.ask = false});
+    }
+
+    void playGame() {
+        if (data.exists(Opening::PROGRAM)) Opening(host, settings).run();
+        if (playForest(true) != Outcome::Won) return;
+        for (int village : {1, 2})
+            if (Village(host, settings, village).run() == Outcome::Left) return;
     }
 
     // The launcher: draws until something is picked, runs it, and comes back.
@@ -266,13 +273,22 @@ class Player {
         if (!message_.empty()) ImGui::TextUnformatted(message_.c_str());
         if (ready()) {
             ImGui::SeparatorText("Play");
-            if (ImGui::Button("Forest")) job_ = [this] { playForest(true); };
-            ImGui::SameLine();
-            if (ImGui::Button("Forest, without its opening")) job_ = [this] { playForest(false); };
+            if (ImGui::Button("Play the game")) job_ = [this] { playGame(); };
+            for (auto& [name, part] : std::initializer_list<std::pair<const char*, int>>{
+                     {"Opening", 0}, {"Forest", 1}, {"First village", 2}, {"Second village", 3}}) {
+                ImGui::SameLine();
+                if (!ImGui::Button(name)) continue;
+                job_ = [this, part] {
+                    if (part == 0) Opening(host, settings).run();
+                    else if (part == 1) playForest(true);
+                    else Village(host, settings, part - 1).run();
+                };
+            }
             int hard = settings.hard;
             bool changed = ImGui::Combo("Difficulty", &hard, "Normal\0Expert\0");
             settings.hard = hard != 0;
             changed |= ImGui::Combo("Language", &settings.language, "English\0Dutch\0German\0French\0Spanish\0Italian\0");
+            changed |= ImGui::Checkbox("Subtitles", &settings.subtitles);
             if (changed) save();
             ImGui::SeparatorText("Look around");
             ImGui::InputText("##video", video_, sizeof video_);
@@ -322,7 +338,7 @@ int run(int argc, char** argv) {
             std::exit(2);
         };
         if (a == "--gamedata") roots.push_back(next());
-        else if (a == "--forest" || a == "--files" || a == "--selftest") action = a;
+        else if (a == "--play" || a == "--forest" || a == "--files" || a == "--selftest") action = a;
         else if (a == "--video") {
             action = a;
             arg = next();
@@ -379,7 +395,8 @@ int run(int argc, char** argv) {
     p->apply();
 
     try {
-        if (action == "--forest") p->playForest(intro, unhurt);
+        if (action == "--play") p->playGame();
+        else if (action == "--forest") p->playForest(intro, unhurt);
         else if (action == "--video") p->playVideo(arg);
         else if (!automatic) p->shell();
     } catch (Quit) {

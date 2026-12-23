@@ -41,10 +41,16 @@ void Stage::needShade(const std::string& name) {
     if (!shade.load(data, name)) throw std::runtime_error("Missing: " + name);
 }
 
-void Stage::needFont(const std::string& name) {
-    font = {};
-    if (!loadSprites(data, name, font.glyphs)) throw std::runtime_error("Missing: " + name);
-    for (int c = '!'; c < 256; c++) font.map[(size_t)c] = (uint8_t)(c - '!');
+void Stage::needText(uint32_t table, int first, int count) {
+    lines_.assign((size_t)(first * LANGUAGES), {});
+    for (int i = 0; i < count * LANGUAGES; i++) lines_.push_back(program.text((uint32_t)program.at(table, i)));
+}
+
+void Stage::needFont(Font& f, const std::string& name, int lineHeight) {
+    f = {};
+    f.line = lineHeight;
+    if (!loadSprites(data, name, f.glyphs)) throw std::runtime_error("Missing: " + name);
+    for (int c = '!'; c < 256; c++) f.map[(size_t)c] = (uint8_t)(c - '!');
 }
 
 Sound Stage::needSound(const std::string& name) {
@@ -53,8 +59,8 @@ Sound Stage::needSound(const std::string& name) {
     return s;
 }
 
-void Stage::needFilm(Film& film, const std::string& name, uint8_t base) {
-    if (!film.open(data, name, base)) throw std::runtime_error("Missing: " + name);
+void Stage::needFilm(Film& film, const std::string& name, bool swapHalves) {
+    if (!film.open(data, name, swapHalves)) throw std::runtime_error("Missing: " + name);
 }
 
 void Stage::put(const Canvas& c) {
@@ -72,7 +78,7 @@ void Stage::fadeTo(const Palette& to) {
     while (f.step(host.scr.dac)) host.show(TICK);
 }
 
-Stage::End Stage::playFilms(const std::string& list, Colours colours, uint8_t swapHalves) {
+Stage::End Stage::playFilms(const std::string& list, Show how) {
     std::string name;
     std::vector<std::string> names;
     for (uint8_t c : needFile(list)) {
@@ -86,19 +92,18 @@ Stage::End Stage::playFilms(const std::string& list, Colours colours, uint8_t sw
         }
     }
     if (!name.empty()) names.push_back(name);
-    uint8_t base = 0;
     for (const std::string& n : names) {
-        End e = playFilm(n, colours, base);
+        End e = playFilm(n, how);
         if (e != End::Finished) return e;
-        base = (uint8_t)(base + swapHalves);
-        if (colours == Colours::FadeIn) colours = Colours::Apply;
+        if (how.colours == Colours::FadeIn) how.colours = Colours::Apply;
+        how.subtitles = 0;
     }
     return End::Finished;
 }
 
-Stage::End Stage::playFilm(const std::string& name, Colours colours, uint8_t base) {
+Stage::End Stage::playFilm(const std::string& name, Show how) {
     Film film;
-    needFilm(film, name, base);
+    needFilm(film, name, how.swapHalves);
     Canvas canvas;
     canvas.resize(film.w, film.h);
     if (film.h < Screen::H) clearScreen();
@@ -107,13 +112,18 @@ Stage::End Stage::playFilm(const std::string& name, Colours colours, uint8_t bas
     Fader fader;
     double start = host.now();
     End end = End::Finished;
+    Subtitles subtitles;
+    if (settings.subtitles && how.subtitles) subtitles.table = (uint32_t)program.at(how.subtitles);
     int left = -1;  // pictures to go once it is being skipped
     while (left != 0 && film.next()) {
         host.audio.queueFilm(film.sound, film.rate);
         canvas.px = film.px;
+        if (subtitles.table)
+            drawSubtitle(subtitles, canvas, film.frame + 1,
+                         how.swapHalves ? Film::SPARE : nearestColour(film.palette, 63, 63, 63));
         put(canvas);
-        if (film.newPalette && left < 0 && colours != Colours::Keep) {
-            if (colours == Colours::FadeIn && film.frame == 0) fader.start(host.scr.dac, film.palette);
+        if (film.newPalette && left < 0 && how.colours != Colours::Keep) {
+            if (how.colours == Colours::FadeIn && film.frame == 0) fader.start(host.scr.dac, film.palette);
             else host.scr.dac = film.palette;
         }
         fader.step(host.scr.dac);
@@ -121,16 +131,16 @@ Stage::End Stage::playFilm(const std::string& name, Colours colours, uint8_t bas
         host.showUntil(start + film.nextTime());
         if (left >= 0) continue;
         Input in = host.input();
-        if (in.escape) {
+        if (in.escape && how.ask) {
             double asked = host.now();
-            if (askToLeave(false)) end = End::Left;
+            if (askToLeave(how.shadedQuestion)) end = End::Left;
             put(canvas);
             start += host.now() - asked;
-        } else if (pressed(in) && !held) {
+        } else if (in.escape || (pressed(in) && !held)) {
             end = End::Skipped;
         }
         held = pressed(in);
-        if (end != End::Finished && colours == Colours::Keep) {
+        if (end != End::Finished && how.colours == Colours::Keep) {
             host.audio.stopFilm();
             return end;
         }
@@ -143,6 +153,28 @@ Stage::End Stage::playFilm(const std::string& name, Colours colours, uint8_t bas
     }
     if (end != End::Finished) host.scr.dac = black();
     return end;
+}
+
+// Entries are {s16 first picture, s16 number of pictures, a pointer to six pointers, one for each language}.
+void Stage::drawSubtitle(Subtitles& s, Canvas& c, int number, uint8_t white) {
+    for (uint32_t p = s.table; s.left == 0 && program.shortAt(p) != -1; p += 8) {
+        int first = program.shortAt(p), end = first + program.shortAt(p, 1);
+        if (number < first || number >= end) continue;
+        s.left = end - number;
+        s.text = program.text((uint32_t)program.at((uint32_t)program.at(p + 4), settings.language));
+        s.white = white;
+    }
+    if (s.left == 0) return;
+    s.left--;
+    int widest = 0, y = c.h - 5;
+    std::vector<std::string_view> lines = small.wrap(s.text, 280);
+    for (std::string_view l : lines) widest = std::max(widest, small.width(l));
+    y -= (int)lines.size() * small.line;
+    for (int j = y - 2; j < c.h - 3; j++) std::fill_n(&c.at(c.w / 2 - widest / 2 - 2, j), widest + 4, (uint8_t)0);
+    for (std::string_view l : lines) {
+        drawText(c, small, l, c.w / 2, y, Align::Centre, s.white, shade, Shade::SOLID);
+        y += small.line;
+    }
 }
 
 bool Stage::askToLeave(bool shaded) {

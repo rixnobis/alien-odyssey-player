@@ -35,18 +35,18 @@ jobs:
       - name: Build
         run: make -j4 CXX=g++-14 LDFLAGS="-static-libstdc++ -static-libgcc"
       - name: Self-test
-        run: ./creature-shock-player --selftest
+        run: ./alien-odyssey-player --selftest
       - name: Collect
         run: |
           mkdir out
-          cp creature-shock-player README.md LICENSE out/
+          cp alien-odyssey-player README.md LICENSE out/
           cp third_party/SDL/LICENSE.txt out/LICENSE-SDL.txt
           cp third_party/imgui/LICENSE.txt out/LICENSE-imgui.txt
           cp third_party/Nuked-OPL3/LICENSE out/LICENSE-Nuked-OPL3.txt
           cp third_party/TinySoundFont/LICENSE out/LICENSE-TinySoundFont.txt
       - uses: actions/upload-artifact@v7
         with:
-          name: creature-shock-player-linux-x86_64
+          name: alien-odyssey-player-linux-x86_64
           path: out
 
   windows:
@@ -57,24 +57,24 @@ jobs:
           submodules: recursive
       - uses: microsoft/setup-msbuild@v3
       - name: Build
-        run: msbuild vsprojects/crshock.slnx /m /p:Configuration=Release /p:Platform=x64
+        run: msbuild vsprojects/alien-odyssey.slnx /m /p:Configuration=Release /p:Platform=x64
       - name: Collect
         shell: bash
         run: |
           mkdir out
           find vsprojects -name '*.exe' -path '*Release*'
-          cp "$(find vsprojects -name 'crshock.exe' -path '*Release*' | head -1)" out/creature-shock-player.exe
+          cp "$(find vsprojects -name 'alien-odyssey.exe' -path '*Release*' | head -1)" out/alien-odyssey-player.exe
           cp README.md LICENSE out/
           cp third_party/SDL/LICENSE.txt out/LICENSE-SDL.txt
           cp third_party/imgui/LICENSE.txt out/LICENSE-imgui.txt
           cp third_party/Nuked-OPL3/LICENSE out/LICENSE-Nuked-OPL3.txt
           cp third_party/TinySoundFont/LICENSE out/LICENSE-TinySoundFont.txt
-          ./out/creature-shock-player.exe --selftest | cat
+          ./out/alien-odyssey-player.exe --selftest | cat
           test ${PIPESTATUS[0]} -eq 0
-          "$(find "/c/Program Files/Microsoft Visual Studio" -name dumpbin.exe | head -1)" -dependents out/creature-shock-player.exe
+          "$(find "/c/Program Files/Microsoft Visual Studio" -name dumpbin.exe | head -1)" -dependents out/alien-odyssey-player.exe
       - uses: actions/upload-artifact@v7
         with:
-          name: creature-shock-player-windows-x64
+          name: alien-odyssey-player-windows-x64
           path: out
 
   release:
@@ -90,9 +90,9 @@ jobs:
       - name: Pack
         run: |
           cd files
-          chmod +x creature-shock-player-linux-x86_64/creature-shock-player
-          tar czf creature-shock-player-linux-x86_64.tar.gz creature-shock-player-linux-x86_64
-          zip -r creature-shock-player-windows-x64.zip creature-shock-player-windows-x64
+          chmod +x alien-odyssey-player-linux-x86_64/alien-odyssey-player
+          tar czf alien-odyssey-player-linux-x86_64.tar.gz alien-odyssey-player-linux-x86_64
+          zip -r alien-odyssey-player-windows-x64.zip alien-odyssey-player-windows-x64
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}

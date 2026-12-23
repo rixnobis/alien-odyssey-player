@@ -24,7 +24,7 @@ void Forest::load() {
     needProgram(PROGRAM);
     needText("FOREST/DATA/FOREST.TXT");
     needShade("FOREST/DATA/TRANSPAR.BIN");
-    needFont("GLOBAL/FONT2.BIN");
+    needFont(font, "GLOBAL/FONT2.BIN", 22);
     sprites_.resize(SPRITES);
     auto sprites = [&](size_t at, const std::string& name) {
         std::vector<Sprite> s;
@@ -51,7 +51,7 @@ void Forest::load() {
 Outcome Forest::run(bool intro) {
     if (intro) {
         playTune(tunes_[0]);
-        if (playFilms("FOREST/DATA/INTRO.SCR", Colours::FadeIn, 0x80) == End::Left) return Outcome::Left;
+        if (playFilms("FOREST/DATA/INTRO.SCR", {.colours = Colours::FadeIn, .shadedQuestion = false}) == End::Left) return Outcome::Left;
     }
     host.scr.dac = black();
     playTune(tunes_[1]);
@@ -61,9 +61,9 @@ Outcome Forest::run(bool intro) {
     if (o == Outcome::Won) {
         quietSounds();
         playTune(tunes_[2]);
-        if (playFilms("FOREST/DATA/OUTRO.SCR", Colours::Apply) == End::Left) o = Outcome::Left;
+        if (playFilms("FOREST/DATA/OUTRO.SCR", {}) == End::Left) o = Outcome::Left;
     } else if (o == Outcome::Lost) {
-        End e = allyDown_ ? playFilms("FOREST/DATA/DEATH.SCR", Colours::Keep) : End::Finished;
+        End e = allyDown_ ? playFilms("FOREST/DATA/DEATH.SCR", {.colours = Colours::Keep}) : End::Finished;
         quietSounds();
         stopTune();
         if (e == End::Left) o = Outcome::Left;

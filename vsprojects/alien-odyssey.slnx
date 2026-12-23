@@ -1,0 +1,12 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="alien-odyssey/alien-odyssey.vcxproj" Id="8c1e5a52-3f0d-4a0e-9d1b-6f0f3b7a4e21" />
+  <Project Path="imgui/imgui.vcxproj" Id="f0a1fab5-0b53-48f8-b57e-aade49a32561" />
+  <Project Path="SDL/SDL.vcxproj" Id="13621b3d-871a-46a0-935f-d92a585ae034">
+    <BuildType Solution="Debug|x64" Project="Release" />
+    <Platform Project="x64" />
+  </Project>
+</Solution>

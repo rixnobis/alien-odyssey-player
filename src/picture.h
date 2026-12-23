@@ -83,6 +83,8 @@ struct Font {
 
     const Sprite* glyph(char c) const;
     int width(std::string_view s) const;
+    // Breaks it into lines no wider than `room`.
+    std::vector<std::string_view> wrap(std::string_view s, int room) const;
 };
 
 enum class Align { Left, Centre, Middle };  // Middle: centred both ways

@@ -36,9 +36,10 @@ int Mask::at(int x, int y) const {
     return kind;
 }
 
-bool Film::open(const GameData& d, const std::string& name, uint8_t base) {
+bool Film::open(const GameData& d, const std::string& name, bool swapHalves) {
     close();
-    base_ = base;
+    swap_ = swapHalves;
+    if (swap_) std::fill_n(&palette[SPARE * 3], 3, (uint8_t)63);
     if (!d.load(name, file_) || u32at(file_, 0) != code("BRPP")) {
         close();
         return false;
@@ -116,6 +117,7 @@ bool Film::decode(const Block& b) {
     uint32_t kind = u32at(file_, b.at);
     p += 4;
     if (kind == code("PAL8")) {
+        if (swap_ && palettes_++ > 0) base_ ^= SPARE;
         size_t first = u16at(file_, b.at + 4) + base_, count = u16at(file_, b.at + 6);
         for (size_t i = 0; i < count * 3 && first * 3 + i < palette.size() && p + 4 + i < end; i++)
             palette[first * 3 + i] = p[4 + i] >> 2;
