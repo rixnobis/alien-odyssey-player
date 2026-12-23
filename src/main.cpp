@@ -15,6 +15,7 @@
 #include "imgui.h"
 #include "menu.h"
 #include "mine.h"
+#include "onfoot.h"
 #include "robot.h"
 #include "story.h"
 
@@ -37,6 +38,7 @@ void usage(const char* self) {
                  "  --forest             the chase through the forest, with its opening and closing videos\n"
                  "  --mine               the ride through the mine, the same way\n"
                  "  --video <file>       one video, such as FOREST/VIDEO/FA01.BRP\n"
+                 "  --foot <script>      a part on foot: commbunk, armoury, or a file\n"
                  "  --selftest           check what can be checked without the game\n"
                  "  --files              print what was found\n"
                  "options\n"
@@ -52,6 +54,7 @@ void usage(const char* self) {
                  "  --wild               with --auto, move, fire and hide at random\n"
                  "  --unhurt             with --auto, nobody of ours can die\n"
                  "  --watch              with --auto, see every video to its end\n"
+                 "  --keys <file>        with --auto, the keys to press on foot, a line for each picture\n"
                  "  --log <file>         with --auto, write down what it does\n"
                  "  --record <folder>    with --auto, save the pictures and the sound\n"
                  "  --every <number>     with --record, save only one picture in so many\n",
@@ -211,6 +214,21 @@ class Player {
     void playVideo(const std::string& name) {
         Stage s(host, settings);
         s.playFilm(name, {.ask = false});
+    }
+
+    // A part on foot by its name, or a level or a saved game in a file.
+    void walk(const std::string& what) {
+        OnFoot part(host, settings);
+        Bytes text;
+        const bool named = what == "commbunk" || what == "armoury";
+        if (named) {
+            text = part.needFile(OnFoot::levelScript(what == "armoury", settings.hard));
+        } else {
+            std::ifstream in(what, std::ios::binary);
+            if (!in) throw std::runtime_error("cannot read " + what);
+            text.assign(std::istreambuf_iterator<char>(in), {});
+        }
+        std::printf("%s\n", part.run(text) == Outcome::Won ? "won" : "over");
     }
 
     void playGame() {
@@ -381,7 +399,7 @@ class Player {
 };
 
 int run(int argc, char** argv) {
-    std::string action, arg, recordFolder, logFile, soundFont;
+    std::string action, arg, recordFolder, logFile, keysFile, soundFont;
     std::vector<std::string> roots;
     int language = -1, frames = 0, every = 1;
     uint32_t seed = 0;
@@ -396,7 +414,7 @@ int run(int argc, char** argv) {
         };
         if (a == "--gamedata") roots.push_back(next());
         else if (a == "--play" || a == "--credits" || a == "--forest" || a == "--mine" || a == "--files" || a == "--selftest") action = a;
-        else if (a == "--video") {
+        else if (a == "--foot" || a == "--video") {
             action = a;
             arg = next();
         } else if (a == "--expert") expert = true;
@@ -413,6 +431,7 @@ int run(int argc, char** argv) {
         else if (a == "--traitor") traitor = true;
         else if (a == "--record") recordFolder = next();
         else if (a == "--log") logFile = next();
+        else if (a == "--keys") keysFile = next();
         else if (a == "--every") every = std::max(std::atoi(next().c_str()), 1);
         else {
             usage(argv[0]);
@@ -445,6 +464,10 @@ int run(int argc, char** argv) {
     robot.traitor = traitor;
     robot.limit = frames;
     if (!logFile.empty()) robot.log.open(logFile);
+    if (!keysFile.empty() && !robot.loadKeys(keysFile)) {
+        std::fprintf(stderr, "no keys in %s\n", keysFile.c_str());
+        return 1;
+    }
     if (automatic) p->host.runHeadless(&robot);
     else if (!p->window()) return 1;
     if (language >= 0) p->settings.language = language;
@@ -462,6 +485,7 @@ int run(int argc, char** argv) {
         else if (action == "--forest") p->shoot<Forest>(intro, unhurt);
         else if (action == "--mine") p->shoot<Mine>(intro, unhurt);
         else if (action == "--video") p->playVideo(arg);
+        else if (action == "--foot") p->walk(arg);
         else if (!automatic) p->shell();
     } catch (Quit) {
     } catch (Leave) {

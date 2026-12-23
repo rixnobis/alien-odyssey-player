@@ -23,7 +23,6 @@ constexpr uint32_t COMMBUNK_PARTS = 0xc71d4;   // a byte for each room
 constexpr uint32_t ARMOURY_PARTS = 0xc7311;    // the same
 constexpr uint32_t REACTOR_PARTS = 0xc735e;    // a byte for each number of destroyed regulators
 constexpr uint32_t COUNTDOWN_PARTS = 0xc7211;  // pairs: part, pictures that are left when it starts
-constexpr uint32_t REACTOR_ROOMS = 0xbbdc8;    // eight
 constexpr uint32_t REACTOR_SOUNDS = 0xbbde8;   // nine names
 
 constexpr int FIRST_SAMPLE = 0x13, FIRST_LINE = 0x88, END_OF_LINES = 0xb7;
@@ -132,7 +131,7 @@ size_t World::bankOf(int number) const {
     const size_t i = bankOf(number);
     if (i == heard_.banks.size()) return nullptr;
     if ((i == ArmouryBank && level.name == Level::Commbunk) || (i == CommbunkBank && level.name != Level::Commbunk) ||
-        (i == TerminalBank && !atTerminal))
+        (i == TerminalBank && !terminal))
         return nullptr;
     Heard::Bank& b = heard_.banks[i];
     const int index = number - program.byteAt(BANKS + (uint32_t)i * 40 + 4) - 1;
@@ -189,7 +188,7 @@ void World::stopSounds() {
     }
 }
 
-void World::soundsAtFullVolume() { host.audio.fadeSounds(1); }
+void World::fullVolume() { host.audio.fadeSounds(1); }
 
 void World::holdSounds(bool on) {
     for (int v = 0; v < Heard::VOICES; v++) host.audio.holdAt(v, on);
@@ -260,13 +259,16 @@ void World::soundAt(int n, const Vector& place, int surface, Sound* handle, bool
 
 // ---- the sound of a room ----
 
-void World::startRoomSound(bool otherRoom) {
-    chooseTunePart();
-    for (int v = 0; v < Heard::VOICES && otherRoom; v++)
+void World::stopRoomSounds() {
+    for (int v = 0; v <= Heard::ROOM; v++)
         if (!heard_.voices[(size_t)v].stays) {
             host.audio.stopAt(v);
             heard_.voices[(size_t)v].id = 0;
         }
+}
+
+void World::startBackground() {
+    changeTune();
     const std::string name = roomFolder(level) + "R" + std::to_string(roomNumber) + (secondFile() ? "B" : "") + ".ASF";
     ::Sound s = loadSound(host.data, name);
     if (!s && level.name == Level::Armoury && roomNumber >= 45 && roomNumber <= 60) s = reactorSound();
@@ -274,26 +276,14 @@ void World::startRoomSound(bool otherRoom) {
     if (s) host.audio.playAt(Heard::ROOM, s, true, 0, 0);
 }
 
-void World::setRoomSound() {
-    if (view < 0) return;
-    const Room::View& v = room().views[view][secondFile()];
-    Hearing h = inRange({v.volume, v.pan});
+void World::setBackground(int volume, int pan) {
+    Hearing h = inRange({volume, pan});
     if (level.name == Level::Commbunk && (roomNumber == 42 || roomNumber == 43) && beamOff(level)) h = {0, 64};
     host.audio.moveAt(Heard::ROOM, leftOf(h), rightOf(h));
 }
 
-int World::destroyedRegulators() const {
-    int n = 0;
-    for (int i = 0; i < 8; i++) {
-        const int number = program.at(REACTOR_ROOMS, i);
-        const Regulator* r = number >= 0 && number < Level::ROOMS ? firstObject<Regulator>(level, number) : nullptr;
-        n += r && r->state != 0;
-    }
-    return n;
-}
-
 ::Sound World::reactorSound() const {
-    const std::string name = program.text((uint32_t)program.at(REACTOR_SOUNDS, destroyedRegulators()));
+    const std::string name = program.text((uint32_t)program.at(REACTOR_SOUNDS, regulatorsDone()));
     return loadSound(host.data, roomFolder(level) + name + ".ASF");
 }
 
@@ -302,8 +292,7 @@ void World::changeReactorSound() {
     if (::Sound s = reactorSound()) host.audio.playAt(Heard::ROOM, s, true, 0, 0);
     if (view < 0) return;
     const Room::View& v = room().views[view][secondFile()];
-    const Hearing h = inRange({v.volume, v.pan});
-    host.audio.moveAt(Heard::ROOM, leftOf(h), rightOf(h));
+    setBackground(v.volume, v.pan);
 }
 
 // ---- music ----
@@ -345,9 +334,12 @@ void World::stopTune() {
     host.audio.music().stop();
 }
 
-void World::escapeTune(int part) { heard_.escape = part; }
+void World::branchTune(int to) {
+    heard_.escape = to;
+    changeTune();
+}
 
-void World::chooseTunePart() {
+void World::changeTune() {
     if (heard_.tune != CommbunkTune && heard_.tune != CountdownTune && heard_.tune != ArmouryTune) return;
     bool ended;
     int part, wanted;
@@ -389,7 +381,7 @@ int World::commbunkPart(int part, int wanted) {
             if (films.on && part != 5) return -5;
             return second ? 6 : -3;
         case 10:
-            if (room().colours[4].state == 0 || atTerminal) return -7;
+            if (room().colours[4].state == 0 || terminal) return -7;
             if (films.on || second) return -11;
             if (view >= 2) return -10;
             return part == 7 ? 8 : 9;
@@ -417,7 +409,7 @@ int World::armouryPart(int part) const {
     // An opening that is played once, then the part itself.
     auto after = [&](int first, int then) { return part == first || part == then ? then : -first; };
     if (roomNumber >= 45 && roomNumber < 60)
-        return -program.byteAt(REACTOR_PARTS + (uint32_t)destroyedRegulators());
+        return -program.byteAt(REACTOR_PARTS + (uint32_t)regulatorsDone());
     switch (roomNumber) {
         case 1: return after(100, 1);
         case 15: return after(12, 13);
@@ -453,7 +445,7 @@ void World::sayGotcha() {
     sound(program.shortAt(GOTCHA, random() % 12));
 }
 
-void World::roomSpeech(bool drawn) {
+void World::giveHints(bool drawn) {
     const int n = roomNumber;
     if (n < 0) return;
     // Whether the player is on something else than colour 0 or a lift.

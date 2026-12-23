@@ -35,7 +35,7 @@ bool World::lowCeiling(Fix x, Fix z, unsigned flags) {
 bool World::wall(Fix x0, Fix z0, Fix x1, Fix z1, Fix y) {
     return alongCells(files, x0, z0, x1, z1, true, [&](int cx, int cz) {
         const Colour& c = room().colours[(size_t)files.colourOfCell(cx, cz)];
-        return !c.walkable || add(y, STEP_UP) < c.height;
+        return !c.walkable || foot::add(y, STEP_UP) < c.height;
     });
 }
 
@@ -50,13 +50,13 @@ bool World::blocked(const Actor* self, Fix fromX, Fix fromZ, Fix y, Fix x, Fix z
     for (int degrees = -90; degrees <= 90; degrees += 20) {
         const Angle a = (Angle)(ahead + degrees * 65536 / 360);
         const Fix dx = mul(radius, sine(a)), dz = -mul(radius, cosine(a));
-        if (wall(add(fromX, dx), add(fromZ, dz), add(x, dx), add(z, dz), y)) return true;
-        if (lowCeiling(add(x, dx), add(z, dz), flags)) return true;
+        if (wall(foot::add(fromX, dx), foot::add(fromZ, dz), foot::add(x, dx), foot::add(z, dz), y)) return true;
+        if (lowCeiling(foot::add(x, dx), foot::add(z, dz), flags)) return true;
     }
     for (const auto& a : actors_) {
         if (!a || a.get() == self || a->flags & Actor::DEAD || !a->radius) continue;
         if (a->type == Actor::BOSS && a->y >= BOSS_LOW) continue;
-        if (way(x, z, a->x, a->z).distance < add(radius, a->radius)) return true;
+        if (way(x, z, a->x, a->z).distance < foot::add(radius, a->radius)) return true;
     }
     return false;
 }

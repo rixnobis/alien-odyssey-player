@@ -11,6 +11,7 @@ namespace {
 constexpr uint32_t FILM_LINES = 0xc6df8;  // pointers to lists of {i16 first picture, i16 pictures, six pointers}
 constexpr int LISTS = 5;
 constexpr int STEPS = 8;  // of a fade
+constexpr int SPACE = 57;  // skips a film, whatever the keys are set to
 
 // The names in a .TAB file. In front of them is the number of the list of subtitles.
 std::vector<std::string> namesIn(const Bytes& file, int& subtitles) {
@@ -72,7 +73,7 @@ class FilmActor : public Actor {
 
     void start() {
         world.paused = true;
-        if (!world.atTerminal) hold(true);
+        if (!world.terminal) hold(true);
         if (world.films.tune) world.startTune();
         FilmShow& f = world.films;
         f.half = 0;
@@ -148,7 +149,7 @@ class FilmActor : public Actor {
     }
 
     void play() {
-        if (!(how() & World::NO_SKIP) && world.held(USE)) state_ = Out;
+        if (!(how() & World::NO_SKIP) && world.typed(SPACE)) state_ = Out;
         if (!film_.isOpen()) {
             if (++at_ >= names_.size()) {
                 state_ = Out;
@@ -180,7 +181,7 @@ class FilmActor : public Actor {
         w.paused = false;
         w.remove(*this);
         if (then) then();
-        if (!w.atTerminal) {
+        if (!w.terminal) {
             w.host.audio.holdAt(Heard::ROOM, false);
             if (w.films.how & World::HOLD_SOUNDS) w.holdSounds(false);
         }
@@ -193,6 +194,7 @@ void World::playFilms(const std::string& tab, Then then, int how) {
         paused = false;
         if (then) then();
         films.how = how;
+        forgetKeys();
         return;
     }
     int subtitles = 0;
@@ -205,6 +207,7 @@ void World::playFilms(const std::string& tab, Then then, int how) {
     films.how = how;
     paused = true;
     addLast<FilmActor>(std::move(names), std::move(then));
+    forgetKeys();
 }
 
 void World::drawFilm(Canvas& c) {
@@ -266,7 +269,7 @@ class FadeActor : public Actor {
         if (sound_) setVolume(in_ ? STEPS : 0);
         w.remove(*this);
         if (then) then();
-        w.roomSpeech(false);
+        w.giveHints(false);
     }
 };
 

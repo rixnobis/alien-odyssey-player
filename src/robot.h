@@ -1,9 +1,11 @@
 // Plays the game instead of a person, without a window or a sound card, and saves what it sees. For tests.
 #pragma once
+#include <bitset>
 #include <cstdio>
 #include <fstream>
 #include <random>
 #include <string>
+#include <vector>
 
 #include "forest.h"
 #include "host.h"
@@ -40,6 +42,8 @@ class AutoRobot : public Robot {
     bool wild = false;     // moves, fires and hides at random
     int limit = 0;         // stop after so many pictures; 0: never
     int frames = 0;
+    std::vector<std::bitset<128>> keys;  // for the parts on foot: what is held in each picture
+    bool loadKeys(const std::string& file);  // a line for each: PC key numbers, or "40 * 72 42" for forty of them
     std::ofstream log;     // for each picture: x, y (-1: the pointer did not move), fire, shield, bank left and right, the random number
 
   private:

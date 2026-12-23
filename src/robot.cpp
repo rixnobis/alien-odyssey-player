@@ -1,5 +1,8 @@
 #include "robot.h"
 
+#include <algorithm>
+#include <sstream>
+
 bool writeWavHeader(FILE* f, uint32_t frames) {
     uint32_t bytes = frames * 4;
     const uint32_t header[11] = {0x46464952, bytes + 36,   0x45564157, 0x20746d66, 16, 0x00020001,
@@ -64,9 +67,32 @@ void AutoRobot::frame(Host& host, Input& input) {
     } else {
         input.fire = !watcher && frames % 8 == 0;
     }
+    if (!keys.empty()) {
+        input = {};
+        if ((size_t)frames <= keys.size()) input.keys = keys[(size_t)frames - 1];
+        else throw Quit{};
+    }
     if (log.is_open())
         log << (input.moved ? input.x : -1) << ' ' << (input.moved ? input.y : -1) << ' ' << input.fire << ' '
             << input.shield << ' ' << input.bankLeft << ' ' << input.bankRight << ' ' << host.seed() << '\n';
+}
+
+bool AutoRobot::loadKeys(const std::string& file) {
+    std::ifstream in(file);
+    for (std::string line; std::getline(in, line);) {
+        line = line.substr(0, line.find('#'));
+        int times = 1;
+        if (size_t star = line.find('*'); star != std::string::npos) {
+            times = std::atoi(line.c_str());
+            line = line.substr(star + 1);
+        }
+        std::bitset<128> held;
+        std::istringstream words(line);
+        for (int n; words >> n;)
+            if (n > 0 && n < 128) held.set((size_t)n);
+        keys.insert(keys.end(), (size_t)std::max(times, 0), held);
+    }
+    return !keys.empty();
 }
 
 // Shoots what is under the sight unless it is a friend, then goes for the nearest thing that is dangerous.
