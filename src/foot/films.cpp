@@ -18,6 +18,7 @@ std::vector<std::string> namesIn(const Bytes& file, int& subtitles) {
     std::vector<std::string> words;
     bool between = true;
     for (uint8_t c : file) {
+        if (c == 0x1a) break;  // the end of a text in DOS
         if (std::isspace(c)) {
             between = true;
         } else {
