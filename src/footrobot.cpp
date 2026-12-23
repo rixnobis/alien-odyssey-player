@@ -95,6 +95,7 @@ void FootRobot::frame(World& w, Input& input) {
 }
 
 bool FootRobot::pursue(const Goal& g) {
+    if (!draw()) return false;
     // Whoever sees him is in the way.
     if (!g.hurry && g.what != Goal::Win)
         if (const Actor* a = pickEnemy(isRobot(*me_) ? 0 : 700)) {
@@ -177,7 +178,10 @@ bool FootRobot::shootThing(Object::Kind kind) {
     for (const Object& o : w_->room().objects) {
         if (o.kind != kind) continue;
         if (auto* f = std::get_if<Fan>(&o.is)) {
-            if (f->life > 0) return shootAt(spot(f->x, f->z), units(f->y), false, f->life), false;
+            if (f->life <= 0) return true;
+            if (apart(here(), spot(f->x, f->z)) < 160) press(BACK);  // it pulls
+            shootAt(spot(f->x, f->z), units(f->y), false, f->life);
+            return false;
         } else if (auto* b = std::get_if<DestructBox>(&o.is)) {
             if (b->state != 2) return shootAt(spot(b->x, b->z), units(b->y), true, b->life), false;
         } else if (auto* c = std::get_if<Crystal>(&o.is)) {
