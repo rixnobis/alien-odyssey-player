@@ -191,6 +191,35 @@ void Terminals::findButton() {
     }
 }
 
+bool Terminals::find(TerminalAct act, int value, int& x, int& y, bool& there) {
+    if (!pages_.contains(page_)) return false;
+    int mapX = 0, mapY = 0;
+    const Page& p = page();
+    for (size_t i = 0; i < p.buttons.size(); i++) {
+        const Button& b = p.buttons[i];
+        if (b.sprite == MAP_SPRITE) {
+            mapX = MAP_X - b.x;
+            mapY = MAP_Y - b.y;
+        }
+        if (b.act != (uint32_t)act || !(b.flags & (BUTTON | ON_MAP))) continue;
+        if (b.room >= 0 && !here(b) && act != TerminalAct::REPAIR_PAGE) continue;
+        if (value >= 0 && b.value != value) continue;
+        const Sprite& s = sprites_.at(b.sprite);
+        const bool onMap = !(b.flags & BUTTON);
+        x = b.x + (onMap ? mapX : 0) + s.w / 2;
+        y = b.y + (onMap ? mapY : 0) + s.h / 2;
+        if (onMap) {  // only a part of it may be seen
+            x = std::clamp(x, MAP_X, MAP_X + MAP_W);
+            y = std::clamp(y, MAP_Y, MAP_Y + MAP_H);
+        }
+        x -= 7;  // from its tip
+        y -= 1;
+        there = p.under == (int)i;
+        return true;
+    }
+    return false;
+}
+
 // Whether its button is down.
 bool Terminals::lookAtInput() {
     const int step = world_.typed(SHIFT_LEFT) || world_.typed(SHIFT_RIGHT) ? 8 : 2;
@@ -221,6 +250,7 @@ bool Terminals::press() {
         mix_ = NotMixed;
         mixTime_ = 0;
     }
+    presses_++;
     const bool letGo = act(button((size_t)under));
     if (!leaving_) {
         if (!quiet_ && !still_) {

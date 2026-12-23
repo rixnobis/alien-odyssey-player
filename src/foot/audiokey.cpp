@@ -149,6 +149,12 @@ void AudioKey::judge() {
     if (door_) door_->state = CLOSED;
 }
 
+int AudioKey::stepsToNote() const {
+    if (!on || !started_ || !code_ || time_ != end_ || heldKey_ || judge_ || leave_ > 0 || result_ == Right) return -1;
+    const int next = result_ == Wrong ? 0 : notes_;
+    return next < length_ ? (tune_[(size_t)next] - selected_ + NOTES) % NOTES : -1;
+}
+
 // What is drawn comes before what is pressed.
 void AudioKey::draw(Canvas& c) {
     if (!on) return;

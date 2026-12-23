@@ -19,6 +19,10 @@ class AudioKey {
     void close();  // without having played anything
     void draw(Canvas& c);  // and what happens on it
 
+    // For a robot: how often it has to go to the right for the next note of the tune (0: play it), or -1 while there is
+    // nothing to press.
+    int stepsToNote() const;
+
   private:
     static constexpr int NOTES = 6, LONGEST = 4;
     enum Result { Open, Right, Wrong };

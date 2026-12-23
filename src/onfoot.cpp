@@ -16,6 +16,14 @@ std::string OnFoot::levelScript(bool armoury, bool hard) {
 
 Outcome OnFoot::run(const Bytes& script) {
     foot::World world(*this);
+    struct Shown {
+        foot::World** at;
+        ~Shown() {
+            if (at) *at = nullptr;
+        }
+    } onlooker{shown};
+    if (shown) *shown = &world;
+    world.unhurt = unhurt;
     if (std::string wrong = world.level.read(script); !wrong.empty()) throw std::runtime_error(wrong);
     world.saveFolder = saveFolder;
     world.keepSettings = keepSettings;

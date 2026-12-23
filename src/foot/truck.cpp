@@ -122,6 +122,7 @@ bool Truck::run() {
     open("GRAPHICS/COMMBUNK/TURN.BRP");
     while (next(0)) show();
     const bool won = shoot();
+    world_.targets = nullptr;
     held_ = world_.key(USE);
     world_.branchTune(won ? -4 : -3);
     world_.changeTune();
@@ -151,6 +152,7 @@ bool Truck::run() {
 bool Truck::shoot() {
     const int enough = world_.stage.settings.hard ? ENOUGH_HARD : ENOUGH;
     open("GRAPHICS/COMMBUNK/TRUCK.BRP");
+    world_.targets = &film_.mask;
     Canvas film;
     do {
         if (!next(0)) return false;

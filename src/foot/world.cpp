@@ -201,7 +201,9 @@ bool World::picture() {
         truck = false;
         branchTune(-2);
         changeTune();
+        riding = true;
         player.result = rideTruck(*this) ? 2 : 1;
+        riding = false;
         stopSounds();
         stopTune();
         return false;

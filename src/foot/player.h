@@ -23,6 +23,9 @@ class Psaph : public Actor {
     void reach();
     bool takes() const;
 
+    bool armed() const;    // the gun is in his hand
+    bool changesGun() const;  // he draws it or puts it away
+
   private:
     Node* gun_ = nullptr;   // the flash
     Node* head_ = nullptr;
