@@ -99,6 +99,8 @@ void Terminals::run() {
     load(page_);
     host_.scr.dac = {};
     readLbm(world_.stage.needFile("TERMINAL/DATA/TERMINAL.LBM"), back_, colours_);
+    for (size_t i = 0; i < colours8_.size(); i++) colours8_[i] = (uint8_t)(colours_[i] << 2);
+    world_.readPointer();
     message_ = 0;
     leaving_ = false;
     world_.sound(START, nullptr, 0, &sound_);
@@ -108,10 +110,10 @@ void Terminals::run() {
         findButton();
         draw();
         if (filmOn_ && !filmWaits_) loopFilm();
-        if (!cage_) screen_.draw(sprites_.at(POINTER + onButton_), x_, y_);
+        if (!cage_) screen_.draw(sprites_.at(POINTER + onButton_), world_.pointerX, world_.pointerY);
         drawMessage();
-        world_.drawSubtitle(screen_, colours_.data());
-        swap(film_.isOpen() ? filmStart_ + film_.nextTime() : host_.now() + PICTURE);
+        world_.drawSubtitle(screen_, colours8_.data());
+        swap(filmOn_ && !filmWaits_ && film_.isOpen() ? filmStart_ + film_.nextTime() : host_.now() + PICTURE);
         if (first) fade(colours_);
         if (world_.level.name == Level::Commbunk) world_.sayOnce(2, 0x89);
         if (wait) waitForUse();
@@ -129,7 +131,11 @@ void Terminals::run() {
 
 // The game stands still until what brought us here was let go.
 void Terminals::waitForUse() {
-    while (world_.key(USE) || world_.input().fire) {
+    while (world_.key(USE)) {
+        host_.show(PICTURE / 4);
+        world_.readKeys();
+    }
+    while (world_.readPointer()) {
         host_.show(PICTURE / 4);
         world_.readKeys();
     }
@@ -158,7 +164,7 @@ void Terminals::drawMessage() {
 
 void Terminals::findButton() {
     Page& p = page();
-    const int x = x_ + 7, y = y_ + 1;  // the tip
+    const int x = world_.pointerX + 7, y = world_.pointerY + 1;  // the tip
     int mapX = 0, mapY = 0;
     onButton_ = false;
     p.under = -1;
@@ -185,23 +191,22 @@ void Terminals::findButton() {
     }
 }
 
-void Terminals::lookAtInput() {
+// Whether its button is down.
+bool Terminals::lookAtInput() {
     const int step = world_.typed(SHIFT_LEFT) || world_.typed(SHIFT_RIGHT) ? 8 : 2;
-    if (world_.key(FORWARD)) y_ = std::max(y_ - step, 0);
-    if (world_.key(BACK)) y_ = std::min(y_ + step, 180);
-    if (world_.key(LEFT)) x_ = std::max(x_ - step, 0);
-    if (world_.key(RIGHT)) x_ = std::min(x_ + step, 310);
-    if (const Input& in = world_.input(); in.moved) {
-        x_ = std::clamp(in.x - 7, 0, 310);
-        y_ = std::clamp(in.y - 1, 0, 180);
-    }
+    int &x = world_.pointerX, &y = world_.pointerY;
+    if (world_.key(FORWARD)) y = std::max(y - step, 0);
+    if (world_.key(BACK)) y = std::min(y + step, 180);
+    if (world_.key(LEFT)) x = std::max(x - step, 0);
+    if (world_.key(RIGHT)) x = std::min(x + step, 310);
+    return world_.readPointer();
 }
 
 // Whether the button has to be let go before anything else.
 bool Terminals::press() {
-    lookAtInput();
+    const bool down = lookAtInput();
     const int under = page().under;
-    if ((!world_.key(USE) && !world_.input().fire) || under < 0 || (mix_ != NotMixed && under != 0)) {
+    if ((!world_.key(USE) && !down) || under < 0 || (mix_ != NotMixed && under != 0)) {
         still_ = false;
         return false;
     }

@@ -44,6 +44,7 @@ jobs:
           cp third_party/imgui/LICENSE.txt out/LICENSE-imgui.txt
           cp third_party/Nuked-OPL3/LICENSE out/LICENSE-Nuked-OPL3.txt
           cp third_party/TinySoundFont/LICENSE out/LICENSE-TinySoundFont.txt
+          cp third_party/BRender/LICENSE out/LICENSE-BRender.txt
       - uses: actions/upload-artifact@v7
         with:
           name: alien-odyssey-player-linux-x86_64
@@ -69,6 +70,7 @@ jobs:
           cp third_party/imgui/LICENSE.txt out/LICENSE-imgui.txt
           cp third_party/Nuked-OPL3/LICENSE out/LICENSE-Nuked-OPL3.txt
           cp third_party/TinySoundFont/LICENSE out/LICENSE-TinySoundFont.txt
+          cp third_party/BRender/LICENSE out/LICENSE-BRender.txt
           ./out/alien-odyssey-player.exe --selftest | cat
           test ${PIPESTATUS[0]} -eq 0
           "$(find "/c/Program Files/Microsoft Visual Studio" -name dumpbin.exe | head -1)" -dependents out/alien-odyssey-player.exe

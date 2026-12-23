@@ -51,7 +51,6 @@ class FilmActor : public Actor {
     }
 
     void run() override {
-        if (film_.isOpen() && film_.atEnd()) close();
         if (state_ == Start) start();
         if (state_ == Play) return play();
         if (state_ == Out) {

@@ -156,7 +156,8 @@ struct Corner {  // of a face
 void sortFaces(Mesh& m) {
     std::vector<const Mesh::Face*> order;
     for (const Mesh::Face& f : m.faces) order.push_back(&f);
-    Sorter(order, [](const Mesh::Face* a, const Mesh::Face* b) { return compare(rank(a->material), rank(b->material)); });
+    Sorter(order,
+           [](const Mesh::Face* a, const Mesh::Face* b) { return compare(rank(a->material), rank(b->material)); });
     std::vector<Mesh::Face> sorted;
     for (const Mesh::Face* f : order) sorted.push_back(*f);
     m.faces = std::move(sorted);
@@ -168,7 +169,8 @@ void smooth(const std::vector<Corner*>& corners, size_t first, size_t end) {
         for (size_t b = first; b < end; b++) {
             if (!(corners[a]->face->smoothing & corners[b]->face->smoothing)) continue;
             const int16_t(&n)[3] = corners[b]->face->normal;
-            corners[a]->normal = {corners[a]->normal.x + n[0], corners[a]->normal.y + n[1], corners[a]->normal.z + n[2]};
+            Vector& sum = corners[a]->normal;
+            sum = {sum.x + n[0], sum.y + n[1], sum.z + n[2]};
         }
 }
 

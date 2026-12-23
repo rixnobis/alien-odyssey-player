@@ -1,9 +1,9 @@
-// What is heard in the rooms: samples, spoken lines with their subtitles, the background sound of a room, and music that
-// follows what goes on.
+// What is heard in the rooms: samples, spoken lines with their subtitles, the background sound of a room, and music
+// that follows what goes on.
 #include "sound.h"
 
 #include <algorithm>
-#include <cmath>
+#include <cstdlib>
 
 #include "world.h"
 
@@ -12,7 +12,7 @@ namespace foot {
 namespace {
 
 // Where the program has its tables.
-constexpr uint32_t BANKS = 0xc7370;        // eleven of 40 bytes: name, number before the first, number after the last, kind
+constexpr uint32_t BANKS = 0xc7370;        // eleven of 40 bytes: name, number before the first, after the last, kind
 constexpr uint32_t STEPS = 0xc6ee8;        // five for each sound: one for each surface
 constexpr uint32_t SAMPLES = 0xc6f34;      // a byte for each sound
 constexpr uint32_t LINES = 0xc6fbc;        // nine bytes for each spoken line: sample, i32 text, i32 pictures

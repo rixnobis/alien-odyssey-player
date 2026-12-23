@@ -43,7 +43,6 @@ class AudioKey {
     void part(Canvas& c, int sprite, uint32_t places, int i);
     void drawKey(Canvas& c);
     void drawTune(Canvas& c);
-    bool lookAtInput();  // whether a note is pressed
     void play();
     void judge();
 };

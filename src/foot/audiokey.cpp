@@ -76,6 +76,8 @@ void AudioKey::start() {
     }
     result_ = Open;
     notes_ = 0;
+    world_.readPointer();
+    world_.pointerX = 0xa0;
 }
 
 void AudioKey::part(Canvas& c, int sprite, uint32_t places, int i) {
@@ -115,41 +117,21 @@ void AudioKey::drawTune(Canvas& c) {
     if (time_ < end_) time_++;
 }
 
-bool AudioKey::lookAtInput() {
-    const Input& in = world_.input();
-    bool pressed = heldButton_ = in.fire;
-    int move = 0;
-    if (world_.key(LEFT)) {
-        move = -1;
-        heldKey_ = LEFT;
-    }
-    if (world_.key(RIGHT)) {
-        move = 1;
-        heldKey_ = RIGHT;
-    }
-    if (world_.key(USE)) pressed = true;
-    selected_ = (selected_ + move + NOTES) % NOTES;
-    const Program& p = world_.program;
-    for (int i = 0; i < NOTES && in.moved; i++) {
-        const Sprite& s = world_.panel->sprites.at(FRAME + i);
-        const Rect where{X + p.shortAt(FRAME_AT, i * 2), Y + p.shortAt(FRAME_AT, i * 2 + 1), s.w, s.h};
-        if (where.has(in.x, in.y)) selected_ = i;
-    }
-    return pressed;
-}
-
 void AudioKey::play() {
     if (result_ == Wrong) {
         result_ = Open;
         notes_ = 0;
     }
     if (!(world_.player.items >> selected_ & 1)) return;
-    if (!code_) notes_ = 0;
-    if (notes_ < length_) {
+    if (!code_) {
+        notes_ = 1;
+        played_[0] = selected_;
+        world_.sound(SOUND + selected_);
+        judge_ = 6;
+    } else if (notes_ < length_) {
         played_[(size_t)notes_++] = selected_;
         world_.sound(SOUND + selected_);
-        if (!code_) judge_ = 6;
-        else if (notes_ == length_) judge_ = 8;
+        if (notes_ == length_) judge_ = 8;
     }
     heldKey_ = USE;
 }
@@ -167,20 +149,38 @@ void AudioKey::judge() {
     if (door_) door_->state = CLOSED;
 }
 
+// What is drawn comes before what is pressed.
 void AudioKey::draw(Canvas& c) {
     if (!on) return;
     if (!started_) start();
     drawKey(c);
-    if (heldKey_ && !world_.key((Key)heldKey_)) heldKey_ = 0;
-    if (heldButton_) heldButton_ = world_.input().fire;
-    if (heldKey_ || heldButton_) return;
-    if (!world_.key(KEY_AUDIO)) {
-        held = false;
-    } else if (!held) {
+    if (heldKey_ || heldButton_) {
+        if (heldKey_ && !world_.key((Key)heldKey_)) heldKey_ = 0;
+        if (heldButton_) heldButton_ = world_.readPointer();
+        if (heldKey_ || heldButton_) return;
+    }
+    // The key that opened it closes it; what was pressed in this picture still counts.
+    if (world_.key(KEY_AUDIO) && !held) {
         held = true;
         close();
+    } else if (!world_.key(KEY_AUDIO)) {
+        held = false;
     }
-    if (lookAtInput() && (!code_ || time_ == end_)) play();
+    bool pressed = heldButton_ = world_.readPointer();
+    int& x = world_.pointerX;
+    if (world_.key(LEFT)) {
+        x = 0x96;
+        heldKey_ = LEFT;
+    }
+    if (world_.key(RIGHT)) {
+        x = 0xaa;
+        heldKey_ = RIGHT;
+    }
+    if (world_.key(USE)) pressed = true;
+    if (x < 0x98) selected_ = selected_ == 0 ? NOTES - 1 : selected_ - 1;
+    else if (x > 0xa8) selected_ = selected_ == NOTES - 1 ? 0 : selected_ + 1;
+    if (x < 0x98 || x > 0xa8) x = 0xa0;
+    if ((time_ == end_ || code_ == 0) && pressed) play();
     if (judge_ && --judge_ == 0) judge();
     if (--leave_ == 0) {
         notes_ = 0;

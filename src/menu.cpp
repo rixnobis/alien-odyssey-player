@@ -1,12 +1,16 @@
 #include "menu.h"
 
 #include <algorithm>
+#include <cctype>
+#include <filesystem>
+#include <fstream>
 #include <stdexcept>
 #include <utility>
 
 namespace {
 
 constexpr uint32_t EASY_WORDS = 0x8aa3c, HARD_WORDS = 0x8aa54, FX_VOLUME = 0x8a17c + 12 + 12, MUSIC_VOLUME = FX_VOLUME + 12;
+constexpr uint32_t EMPTY_WORDS = 0x8b744, UNDEFINED_WORDS = 0x8b75c;
 constexpr uint32_t CREDITS = 0x8a5a4, CREDITS_TIMES = 0x89d34;
 constexpr double STEP = 1000.0 / 35;  // two pictures of the original's screen
 
@@ -18,13 +22,14 @@ Menu::Menu(Host& host, Settings& settings, std::function<void()> save)
     needFont(font, "GLOBAL/FONT.BIN", 13);
     needShade("INTRO/DATA/OPTTRANS.BIN");
     loadBackground("INTRO/DATA/A.LBM");
-    pages_ = {{{0x89d60, {0, 1, 2, 4}},
+    pages_ = {{{0x89d60, {0, 1, 2, 3, 4}},
                {0x89da8, {0, 1}},
                {0x89dcc, {0, 2, 3, 4}},
                {0x89e14, {0, 1, 2}},
                {0x89e44, {0, 1, 2, 3, 4, 5, 6}},
                {0x8a0b4, {0, 1, 2}},
-               {0x8a17c, {1, 2, 3}}}};
+               {0x8a17c, {1, 2, 3}},
+               {0x8a104, {0, 1, 2, 3, 4, 5, 6, 7, 8}}}};
 }
 
 void Menu::loadBackground(const std::string& name) {
@@ -33,6 +38,50 @@ void Menu::loadBackground(const std::string& name) {
 }
 
 std::string Menu::words(uint32_t table) const { return program.text((uint32_t)program.at(table, settings.language)); }
+
+// Written as GAME00.SCT; the original writes game00.sct, which a copy from DOS may have kept.
+std::string Menu::savedGame(int slot) const {
+    std::string name = "GAME00.SCT", lower = "game00.sct";
+    name[5] = lower[5] = (char)('0' + slot);
+    std::error_code none;
+    const bool upper = std::filesystem::exists(saveFolder + "/" + name, none);
+    return saveFolder + "/" + (upper || !std::filesystem::exists(saveFolder + "/" + lower, none) ? name : lower);
+}
+
+// For each saved game the name the player gave it, the words after IDENTIFIER in quotes.
+void Menu::listSavedGames() {
+    for (int i = 0; i < SAVED_GAMES; i++) {
+        std::ifstream in(savedGame(i), std::ios::binary);
+        if (saveFolder.empty() || !in) {
+            slots_[(size_t)i] = words(EMPTY_WORDS);
+            continue;
+        }
+        std::string word, name;
+        for (char c; in.get(c);) {
+            if (c == '*' || c == ';') {
+                while (in.get(c) && c != '\n') {}
+            } else if (!std::isspace((unsigned char)c)) {
+                word += c;
+            } else if (word == "IDENTIFIER") {
+                while (in.get(c) && c != '"') {}
+                while (in.get(c) && c != '"' && name.size() < 20) {
+                    if (c == '\\') in.get(c);
+                    name += c;
+                }
+                break;
+            } else {
+                word.clear();
+            }
+        }
+        // A file without a name keeps what the row said before.
+        if (!name.empty() || slots_[(size_t)i].empty()) slots_[(size_t)i] = name.empty() ? words(UNDEFINED_WORDS) : name;
+    }
+}
+
+std::string Menu::rowText(int row) const {
+    if (page_ == Load && row < SAVED_GAMES) return slots_[(size_t)row];
+    return words((uint32_t)program.at(pages_[(size_t)page_].at + 12 + (uint32_t)row * 12));
+}
 
 int Menu::top(const Page& p) const { return program.shortAt(p.at, 3) + 20; }
 
@@ -44,7 +93,7 @@ void Menu::draw(int leaving, int level) {
     int y = top(p);
     drawText(screen_, font, words((uint32_t)program.at(p.at + 8)), 160, y - 20, Align::Centre, 255, shade, Shade::SOLID);
     for (int i = 0; i < (int)p.rows.size(); i++, y += 12)
-        drawText(screen_, font, words((uint32_t)program.at(p.at + 12 + (uint32_t)p.rows[(size_t)i] * 12)), 160, y,
+        drawText(screen_, font, rowText(p.rows[(size_t)i]), 160, y,
                  Align::Centre, 255, shade, i == p.selected ? Shade::SOLID : i == leaving ? level : 2);
     showScreen();
 }
@@ -102,6 +151,10 @@ bool Menu::choose(Choice& result) {
         case Main:
             if (row == 0) open(Configuration);
             if (row == 1) open(Difficulty, edit_.hard);
+            if (row == 3) {
+                listSavedGames();
+                open(Load);
+            }
             if (row == 4) open(Leave, 1);
             result = Choice::NewGame;
             return row == 2;
@@ -134,6 +187,15 @@ bool Menu::choose(Choice& result) {
                 say(row ? HARD_WORDS : EASY_WORDS);
             }
             open(Main, row < 2 ? 2 : 1);
+            break;
+        case Load:
+            // A row is chosen by what it says, so a game called like an empty row cannot be loaded.
+            if (row < SAVED_GAMES && slots_[(size_t)row] != words(EMPTY_WORDS)) {
+                result = Choice::Load;
+                loadPath = savedGame(row);
+                return true;
+            }
+            if (row == SAVED_GAMES) open(Main, 3);
             break;
         case Sounds:
             if (row < 3) {

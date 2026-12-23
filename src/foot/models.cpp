@@ -366,6 +366,7 @@ void ModelStore::load(const GameData& d) {
         if (d.load(name + ".DAT", file)) any = true, s.fileMeshes = readMeshes(file, name + ".DAT");
         if (d.load(name + ".AN2", file)) s.animations = readAnimations(file, s.fileMeshes, name + ".AN2");
         if (!any) throw std::runtime_error("Missing file: " + name + ".DAT");
+        for (const NamedMaterial& m : s.fileMaterials) s.materials.push_back(m.material);
     }
     for (const auto& s : sets_)
         if (s->preload > 0) {
@@ -403,12 +404,13 @@ Material* ModelStore::findMaterial(const std::string& name) const {
 void ModelStore::open(ModelSet& s) {
     s.loaded = true;
     s.age = ++age_;
-    s.materials.clear(), s.meshes.clear();
-    for (const NamedMaterial& m : s.fileMaterials) {
-        s.materials.push_back(m.material);
-        s.materials.back().map = m.map.empty() ? nullptr : findMap(upper(m.map));
-        s.materials.back().rank = ++rank_;
+    // In place: a model that borrowed one of them while the set was there last time keeps it.
+    for (size_t i = 0; i < s.materials.size(); i++) {
+        const std::string& map = s.fileMaterials[i].map;
+        s.materials[i].map = map.empty() ? nullptr : findMap(upper(map));
+        s.materials[i].rank = ++rank_;
     }
+    s.meshes.clear();
     for (const NamedMesh& m : s.fileMeshes) {
         Mesh& mesh = s.meshes.emplace_back(m.mesh);
         for (size_t i = 0; i < mesh.faces.size() && i < m.ofFaces.size(); i++) {
@@ -461,28 +463,33 @@ Instance* ModelStore::take(Models kind) {
     return &i;
 }
 
-void ModelStore::hide(Instance& i) {
+void ModelStore::remove(Instance& i) {
     std::erase(effects_, &i);
     std::erase(bodies_, &i);
     for (const auto& other : all_) std::erase(other->carried, &i);
     i.root.parent = nullptr;
 }
 
+void ModelStore::hide(Instance& i) {
+    remove(i);
+    collect();
+}
+
 // What was shown last is drawn first.
 void ModelStore::show(Instance& i) {
-    hide(i);
+    remove(i);
     bodies_.insert(bodies_.begin(), &i);
     collect();
 }
 
 void ModelStore::showEffect(Instance& i) {
-    hide(i);
+    remove(i);
     effects_.insert(effects_.begin(), &i);
     collect();
 }
 
 void ModelStore::showOn(Instance& i, Instance& body) {
-    hide(i);
+    remove(i);
     body.carried.insert(body.carried.begin(), &i);
     i.root.parent = &body.root;
     collect();
@@ -495,7 +502,7 @@ void ModelStore::collect() {
 
 void ModelStore::release(Instance*& i) {
     if (!i) return;
-    hide(*i);
+    remove(*i);
     collect();
     i->taken = false;
     for (const auto& s : sets_)
