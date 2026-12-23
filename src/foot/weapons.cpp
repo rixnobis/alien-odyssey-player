@@ -556,7 +556,7 @@ class Rocket : public Flyer {
 };
 
 void Rocket::fly() {
-    if (body_->atEnd()) body_->start(0);
+    if (body_->atEnd()) body_->start(motor_ ? 1 : 0);
     const Step s = body_->step();
     Matrix& m = body_->root.matrix;
     m = Matrix::turnedY((Angle)(TURN_HALF - yaw));
