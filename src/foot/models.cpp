@@ -288,9 +288,13 @@ static const Animation* animationOf(const Instance& i) {
     return i.animation >= 0 && (size_t)i.animation < all.size() ? &all[(size_t)i.animation] : nullptr;
 }
 
-bool Instance::atEnd() const {
+int Instance::length() const {
     const Animation* a = animationOf(*this);
-    return frame >= (a ? a->frames : 0);
+    return a ? a->frames : 0;
+}
+
+bool Instance::atEnd() const {
+    return frame >= length();
 }
 
 void Instance::showPart(size_t part) {

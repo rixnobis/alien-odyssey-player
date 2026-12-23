@@ -16,6 +16,7 @@ class Psaph : public Actor {
     int posture = 0, wish = 0, animation = 0;
     uint8_t events = 0;   // of the picture that is shown
     int surface = 0;
+    World::Sound& gunSound() { return shotSound_; }  // a blow is heard in its place
 
     // Picking something up: what lies there tells him to reach for it while he crouches, and is his when he takes it.
     bool canReach() const;

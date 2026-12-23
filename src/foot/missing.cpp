@@ -2,17 +2,18 @@
 #include "audiokey.h"
 #include "makers.h"
 #include "panel.h"
+#include "things.h"
 #include "weapons.h"
 
 namespace foot {
 
-// fighters.cpp
-void makeFighter(World&, Object&) {}
 // robots.cpp, boss.cpp
 void makeRobot(World&, Object&) {}
 void makeBoss(World&) {}
 // weapons.cpp, effects.cpp
 void shoot(World&, Actor&, const Node&, Angle) {}
+void spit(World&, Actor&, const Node&, Angle, Fix, Fix) {}
+void launchRocket(World&, Actor&, const Node&, Angle, Fix) {}
 void setWeapon(World&, int) {}
 Node* World::effect(Models, int) { return nullptr; }
 // cheats.cpp
