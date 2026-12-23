@@ -34,6 +34,8 @@ class Truck {
     double start_ = 0;
     uint8_t half_ = 0;
     bool held_ = false;  // the key that skips a film
+    bool fadeIn_ = false;  // the colours of the next film come in eight steps
+    Fader fader_;
 
     int x_ = 160, y_ = 100;
     bool firing_ = false, shot_ = false;  // a shot leaves the gun in this picture
@@ -70,11 +72,17 @@ bool Truck::next(int y) {
     host_.audio.queueFilm(film_.sound, film_.rate);
     for (int row = 0; row < film_.h && y + row < Screen::H; row++)
         std::copy_n(&film_.px[(size_t)row * (size_t)film_.w], std::min(film_.w, Screen::W), &canvas_.at(0, y + row));
-    if (film_.newPalette) host_.scr.dac = colours_ = film_.palette;
+    if (film_.newPalette) {
+        colours_ = film_.palette;
+        if (fadeIn_) fader_.start(host_.scr.dac, colours_);
+        else host_.scr.dac = colours_;
+        fadeIn_ = false;
+    }
     return film_.frame + 1 < film_.frames;
 }
 
 void Truck::show() {
+    fader_.step(host_.scr.dac);
     std::ranges::copy(canvas_.px, host_.scr.px.begin());
     host_.showUntil(film_.isOpen() ? start_ + film_.nextTime() : host_.now());
     world_.readKeys();
@@ -120,6 +128,7 @@ bool Truck::run() {
     host_.scr.dac = {};
     world_.stopSounds();
     open("GRAPHICS/COMMBUNK/TURN.BRP");
+    fadeIn_ = true;
     while (next(0)) show();
     const bool won = shoot();
     held_ = world_.key(USE);
