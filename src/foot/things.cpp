@@ -969,7 +969,7 @@ void Globe::run() {
         return;
     }
     body_->step();
-    body_->root.matrix = {};
+    body_->root.matrix = Matrix::turnedY(0);
     body_->root.matrix.setPlace({x, y, z});
     Psaph& p = player(world);
     if (way(x, z, p.x, p.z).distance < add(p.radius, fix(3))) taken(p);
@@ -1076,7 +1076,7 @@ void Trap::run() {
     }
     if (body_->atEnd() && (mine_.state == 0 || mine_.state == 1)) body_->start(mine_.state);
     body_->step();
-    body_->root.matrix = {};
+    body_->root.matrix = Matrix::turnedY(0);
     body_->root.matrix.setPlace({mine_.x, add(world.height(mine_.x, mine_.z), ONE), mine_.z});
 }
 
