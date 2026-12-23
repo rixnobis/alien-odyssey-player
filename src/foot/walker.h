@@ -39,7 +39,7 @@ class Walker : public Fighter3D {
         Angle bend;                 // walks on when he is off by less
         int circle;                 // a full turn as he counts it
         Angle facing;               // how the model is turned
-        bool oneWay;                // goes on around when he turned too far; turns exactly to the player, not to a point
+        bool oneWay;                // goes on around when he turned too far, and is exact only towards the player
         int turnLeft;               // the wish; the next one is to turn right
         Fix radius;
         Fix close;                  // from here on he strikes
