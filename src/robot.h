@@ -40,7 +40,7 @@ class AutoRobot : public Robot {
     bool wild = false;     // moves, fires and hides at random
     int limit = 0;         // stop after so many pictures; 0: never
     int frames = 0;
-    std::ofstream log;     // for each picture: x, y (-1: the pointer did not move), fire, shield, bank left, bank right
+    std::ofstream log;     // for each picture: x, y (-1: the pointer did not move), fire, shield, bank left and right, the random number
 
   private:
     std::minstd_rand dice_{1};

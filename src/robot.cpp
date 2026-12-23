@@ -66,7 +66,7 @@ void AutoRobot::frame(Host& host, Input& input) {
     }
     if (log.is_open())
         log << (input.moved ? input.x : -1) << ' ' << (input.moved ? input.y : -1) << ' ' << input.fire << ' '
-            << input.shield << ' ' << input.bankLeft << ' ' << input.bankRight << '\n';
+            << input.shield << ' ' << input.bankLeft << ' ' << input.bankRight << ' ' << host.seed() << '\n';
 }
 
 // Shoots what is under the sight unless it is a friend, then goes for the nearest thing that is dangerous.

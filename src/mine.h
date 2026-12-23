@@ -113,6 +113,7 @@ class Mine : public Ride {
     Object* add(int kind, int x, int y, int angle, int hits);
     void release();
     void remove(Object& o);
+    void forget(const Object& o);  // takes a ship out of its place
     void explode(Object& o);
     void blast(const Object& o, int damage);
     void spawnShips();

@@ -52,6 +52,7 @@ class Host {
 
     int random();  // the game's own generator, 0-32767
     void seed(uint32_t s) { rng_ = s; }
+    uint32_t seed() const { return rng_; }
 
     // Interface
     std::function<void()> menus;   // extra menus in the bar

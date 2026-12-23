@@ -507,7 +507,17 @@ void Mine::remove(Object& o) {
     o.type = Free;
     o.motion = Still;
     o.texture = -1;
-    std::ranges::replace(shipSlots_, &o, nullptr);
+    forget(o);
+}
+
+// The original only looks at as many places as there may be ships now. One that goes while there may be fewer keeps its
+// place, and there will be a ship less later on.
+void Mine::forget(const Object& o) {
+    for (int i = 0; i < ships_; i++)
+        if (shipSlots_[(size_t)i] == &o) {
+            shipSlots_[(size_t)i] = nullptr;
+            return;
+        }
 }
 
 void Mine::explode(Object& o) {
@@ -811,7 +821,7 @@ void Mine::control() {
                 }
             }
             explode(o);
-            std::ranges::replace(shipSlots_, &o, nullptr);
+            forget(o);
         }
     }
     useShield(shieldKey_, input_.fire);
