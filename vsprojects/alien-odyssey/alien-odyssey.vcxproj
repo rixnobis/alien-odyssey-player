@@ -24,10 +24,13 @@
     <ClInclude Include="..\..\src\film.h" />
     <ClInclude Include="..\..\src\forest.h" />
     <ClInclude Include="..\..\src\host.h" />
+    <ClInclude Include="..\..\src\menu.h" />
+    <ClInclude Include="..\..\src\mine.h" />
     <ClInclude Include="..\..\src\music.h" />
     <ClInclude Include="..\..\src\opl.h" />
     <ClInclude Include="..\..\src\picture.h" />
     <ClInclude Include="..\..\src\program.h" />
+    <ClInclude Include="..\..\src\ride.h" />
     <ClInclude Include="..\..\src\robot.h" />
     <ClInclude Include="..\..\src\script.h" />
     <ClInclude Include="..\..\src\stage.h" />
@@ -43,10 +46,13 @@
     <ClCompile Include="..\..\src\forest.cpp" />
     <ClCompile Include="..\..\src\host.cpp" />
     <ClCompile Include="..\..\src\main.cpp" />
+    <ClCompile Include="..\..\src\menu.cpp" />
+    <ClCompile Include="..\..\src\mine.cpp" />
     <ClCompile Include="..\..\src\music.cpp" />
     <ClCompile Include="..\..\src\opl.cpp" />
     <ClCompile Include="..\..\src\picture.cpp" />
     <ClCompile Include="..\..\src\program.cpp" />
+    <ClCompile Include="..\..\src\ride.cpp" />
     <ClCompile Include="..\..\src\robot.cpp" />
     <ClCompile Include="..\..\src\script.cpp" />
     <ClCompile Include="..\..\src\soundfont.cpp" />

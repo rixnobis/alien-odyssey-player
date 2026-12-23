@@ -724,7 +724,7 @@ void Mine::moveObjects() {
                 if (arrives(speed_ * 3 >> 2)) bursts(missileDamage_[2]);
                 break;
             case Fan:
-                o.self = around(o.self + 64);
+                o.orbit = around(o.orbit + 64);
                 if (arrives(speed_ + 32)) {
                     explode(o);
                     if (!cannotLose) hull += rollDamage_;

@@ -17,12 +17,14 @@ The game has seven parts. So far:
 | First village | yes |
 | Comms bunker, on foot | not yet |
 | Second village | yes |
-| Mine | not yet |
+| Mine: the ride through the tunnels | yes |
 | Armoury, on foot | not yet |
-| Menu, credits, saved games | not yet |
+| Menu and credits | yes, without the pages for joysticks and keys |
+| Saved games | not yet; the original has them only in the parts on foot |
 
-The forest was compared with the original program, given the same input and the same random numbers: nine rides on both
-difficulties, with every picture and every sound the same.
+The forest and the mine were compared with the original programs, given the same input and the same random numbers, over
+whole rides on both difficulties. The forest is the same in every picture and every sound. So is the mine, except that
+the original's sight leaves a few points standing at the lower edge of the window, which are cleared here.
 
 Text and subtitles come in the six languages of the disc: English, Dutch, German, French, Spanish and Italian.
 
@@ -40,17 +42,21 @@ of the disc. *Play the game* then starts from the beginning. `--help` lists what
 
 | Input | Action |
 | --- | --- |
-| Mouse, or arrow keys | aim |
+| Mouse, or arrow keys | aim; choose in the menu |
 | Left button, Space or Ctrl | fire; also skips a film |
 | Right button, or left Shift | shield |
+| A and D, or N and M | in the mine, roll to the left and to the right |
 | Esc | leave |
 | P | pause |
-| S, M | sound, music on and off |
 | F11, Alt+Enter | full screen |
 
 In the forest you follow a friend: do not shoot him. The enemy's grenades can be shot in flight, and the shield stops
 them. A gun that is too hot fires more slowly. The screens on the bike show how the friend is doing (left), your shield,
 damage and heat (middle), and the way to the village (right).
+
+In the mine the way is fixed. Roll so that the craft lies level with the bars and gates it passes; on *Normal* two marks
+in the middle turn from red to green when it fits. Shoot the ships and what they send. The shield stops missiles and
+mines, but not walls.
 
 The *Sound* menu picks what the music plays on: the FM chip of a Sound Blaster with the game's own instruments, or any
 SoundFont (`.sf2`) you have. The *System* menu has the original's 4:3 picture or square pixels, the game in a window of
