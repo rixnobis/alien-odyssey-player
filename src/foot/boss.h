@@ -30,8 +30,8 @@ class Boss : public Actor {  // y is the height over the floor
 
     Fix xs_[4] = {}, zs_[4] = {}, ys_[4] = {};  // it flies between the two in the middle
     int yaws_[4];
-    uint32_t phase_;
-    Angle step_ = 0x2000;
+    Angle step_ = 0x2000;  // between two points, for each picture
+    uint32_t phase_ = 0x10000u - step_;
     int posture_ = Flying, wish_ = Flying, animation_ = 0;
     int state_ = Rises, stage_ = Fresh;
     int count_ = 0;     // shots, rounds of them or pictures that are left in this state
