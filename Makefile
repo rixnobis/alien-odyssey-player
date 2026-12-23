@@ -22,6 +22,8 @@ PKG_CONFIG := pkg-config
 endif
 
 CXXFLAGS += -std=c++2b
+# Windows gives a program 1 MB of stack.
+CXXFLAGS += -Wframe-larger-than=100000
 CFLAGS += -std=c11
 CPPFLAGS += -g -MMD -MP
 CPPFLAGS += -I$(IMGUI_DIR) -I$(IMGUI_DIR)/backends -Ithird_party/Nuked-OPL3 -Ithird_party/TinySoundFont

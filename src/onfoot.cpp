@@ -1,6 +1,7 @@
 #include "onfoot.h"
 
 #include <fstream>
+#include <memory>
 #include <stdexcept>
 
 #include "foot/world.h"
@@ -15,7 +16,9 @@ std::string OnFoot::levelScript(bool armoury, bool hard) {
 }
 
 Outcome OnFoot::run(const Bytes& script) {
-    foot::World world(*this);
+    // Both are too large for the stack of a Windows program.
+    const auto place = std::make_unique<foot::World>(*this);
+    foot::World& world = *place;
     if (std::string wrong = world.level.read(script); !wrong.empty()) throw std::runtime_error(wrong);
     world.saveFolder = saveFolder;
     world.keepSettings = keepSettings;
@@ -27,7 +30,7 @@ Outcome OnFoot::run(const Bytes& script) {
         const Bytes saved(std::istreambuf_iterator<char>(in), {});
         world.stopSounds();
         world.stopTune();
-        world.level = {};
+        world.level = *std::make_unique<foot::Level>();
         if (std::string wrong = world.level.read(saved); !wrong.empty()) throw std::runtime_error(wrong);
         world.player.result = 0;
         world.begin();

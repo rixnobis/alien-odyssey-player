@@ -130,6 +130,17 @@ bool Panel::waits() {
 bool Panel::lookAtInput(bool repeats) {
     if (waits()) return false;
     heldButton_ = chosen_ = world_.readPointer();
+    if (world_.typedOnce(ESCAPE)) {  // the way back, which the original has only for the saved games
+        if (page_ != Main) {
+            page_ = Main;
+            return false;
+        }
+        const int row = row_;
+        row_ = ReturnRow;
+        choose();
+        row_ = row;
+        return false;
+    }
     if (world_.typed(UP)) {
         world_.pointerY = 90;
         if (!repeats) heldKey_ = UP;
@@ -315,8 +326,8 @@ void Panel::slotsMenu(Canvas& c) {
         heldButton_ = true;
     }
     drawSlots(c);
-    if (waits()) return;
-    slotInput();
+    if (!waits()) slotInput();
+    world_.host.typing = slots_ != NoSlots && step_ == Typing;
 }
 
 void Panel::drawSlots(Canvas& c) {
