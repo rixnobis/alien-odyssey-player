@@ -20,11 +20,22 @@ struct Light {
     Fix distance = ONE;  // the larger the darker
 };
 
+// The same for the library: where the camera and the light are as matrices.
+struct Eye {
+    Matrix camera, light;  // the light comes from along z
+    Fix strength = ONE;
+    Angle field = 0;
+    Fix aspect = ONE, near = ONE, far = ONE;
+};
+
 class Renderer {
   public:
     static constexpr Fix ASPECT = 0x14fdf;
     // `depth` has a number for each pixel, 0xffff is the farthest.
     void draw(const ModelStore& models, const Camera& camera, const Light& light, Canvas& picture,
+              std::vector<uint16_t>& depth);
+    // `shades`: 64 rows of 256.
+    void draw(const std::vector<Instance*>& shown, const uint8_t* shades, const Eye& eye, Canvas& picture,
               std::vector<uint16_t>& depth);
     // Where a place in the world is for this camera, before the division by w.
     struct Seen {

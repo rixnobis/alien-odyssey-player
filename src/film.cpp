@@ -115,6 +115,7 @@ bool Film::next() {
     newPalette = false;
     sound.clear();
     bool picture = false;
+    if (more_) time_ = nextTime_;
     while (videoAt_ < video_.size() && !picture) picture = decode(video_[videoAt_++]);
     if (picture) {
         frame++;

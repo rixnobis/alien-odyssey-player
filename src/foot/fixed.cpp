@@ -82,6 +82,11 @@ Matrix Matrix::turnedY(Angle a) {
     return {{{c, 0, -s}, {0, ONE, 0}, {s, 0, c}, {0, 0, 0}}};
 }
 
+Matrix Matrix::turnedZ(Angle a) {
+    const Fix s = sine(a), c = cosine(a);
+    return {{{c, s, 0}, {-s, c, 0}, {0, 0, ONE}, {0, 0, 0}}};
+}
+
 Matrix Matrix::euler(Angle x, Angle y, Angle z) {
     const Angle ax = (Angle)-x, ay = (Angle)-y, az = (Angle)-z;
     const Fix cx = cosine(ax), cy = cosine(ay), cz = cosine(az), sx = sine(ax), sy = sine(ay), sz = sine(az);
@@ -98,14 +103,9 @@ void Matrix::turnXFirst(Angle a) {
     *this = Matrix{{{ONE, 0, 0}, {0, c, s}, {0, -s, c}, {0, 0, 0}}} * *this;
 }
 
-void Matrix::turnZFirst(Angle a) {
-    const Fix s = sine(a), c = cosine(a);
-    *this = Matrix{{{c, s, 0}, {-s, c, 0}, {0, 0, ONE}, {0, 0, 0}}} * *this;
-}
+void Matrix::turnZFirst(Angle a) { *this = turnedZ(a) * *this; }
 
-void Matrix::scaleFirst(Fix x, Fix y, Fix z) {
-    *this = Matrix{{{x, 0, 0}, {0, y, 0}, {0, 0, z}, {0, 0, 0}}} * *this;
-}
+void Matrix::scaleFirst(Fix x, Fix y, Fix z) { *this = scaled(x, y, z) * *this; }
 
 void Matrix::turnYLast(Angle a) { *this = *this * turnedY(a); }
 

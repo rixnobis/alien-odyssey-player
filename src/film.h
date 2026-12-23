@@ -45,6 +45,7 @@ class Film {
 
     // Goes to the next picture. False at the end.
     bool next();
+    uint32_t time() const { return time_; }          // of this picture
     uint32_t nextTime() const { return nextTime_; }  // of the picture next() would show, or the end of the film
     uint32_t length() const { return length_; }
     bool hasPictures() const { return pictures_; }
@@ -67,7 +68,7 @@ class Film {
     Bytes file_;
     std::vector<Block> video_, masks_, sounds_;
     size_t videoAt_ = 0, maskAt_ = 0, soundAt_ = 0;
-    uint32_t length_ = 0, nextTime_ = 0;
+    uint32_t length_ = 0, time_ = 0, nextTime_ = 0;
     uint8_t base_ = 0;  // added to every colour
     bool swap_ = false;
     int palettes_ = 0;

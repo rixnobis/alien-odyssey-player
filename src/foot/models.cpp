@@ -76,6 +76,8 @@ void eachChunk(const Bytes& file, const std::string& name, F chunk) {
     }
 }
 
+}  // namespace
+
 std::vector<TextureMap> readPictures(const Bytes& file, const std::string& name) {
     std::vector<TextureMap> maps;
     eachChunk(file, name, [&](uint32_t kind, Reader& r) {
@@ -96,6 +98,8 @@ std::vector<TextureMap> readPictures(const Bytes& file, const std::string& name)
     return maps;
 }
 
+namespace {
+
 // Which picture a material has is a name until the material is used.
 struct NamedMaterial {
     Material material;
@@ -103,7 +107,7 @@ struct NamedMaterial {
 };
 
 std::vector<NamedMaterial> readMaterials(const Bytes& file, const std::string& name) {
-    enum { LIT = 1, TWO_SIDED = 0x1000 };
+    enum { LIT = 1, SMOOTH = 4, TWO_SIDED = 0x1000 };
     std::vector<NamedMaterial> all;
     eachChunk(file, name, [&](uint32_t kind, Reader& r) {
         if (kind == MATERIAL) {
@@ -112,7 +116,7 @@ std::vector<NamedMaterial> readMaterials(const Bytes& file, const std::string& n
             m.ambient = r.real(), m.diffuse = r.real(), m.shine = r.real();
             m.power = r.real();
             const int flags = r.word();
-            m.lit = flags & LIT, m.twoSided = flags & TWO_SIDED;
+            m.lit = flags & LIT, m.flat = !(flags & SMOOTH), m.twoSided = flags & TWO_SIDED;
             Fix transform[6];
             for (Fix& f : transform) f = r.real();
             m.across = transform[0], m.down = transform[3];
@@ -129,12 +133,6 @@ std::vector<NamedMaterial> readMaterials(const Bytes& file, const std::string& n
     return all;
 }
 
-struct NamedMesh {
-    Mesh mesh;
-    std::vector<std::string> materials;
-    std::vector<uint16_t> ofFaces;  // 0 is none, 1 the first of `materials`
-};
-
 void readFaces(Mesh& m, Reader& r) {
     for (uint32_t n = r.number(); n > 0 && r.more(); n--) {
         Mesh::Face f{};
@@ -147,6 +145,8 @@ void readFaces(Mesh& m, Reader& r) {
         m.faces.push_back(f);
     }
 }
+
+}  // namespace
 
 std::vector<NamedMesh> readMeshes(const Bytes& file, const std::string& name) {
     std::vector<NamedMesh> all;
@@ -191,6 +191,8 @@ std::vector<NamedMesh> readMeshes(const Bytes& file, const std::string& name) {
     });
     return all;
 }
+
+namespace {
 
 // ---- animations ----
 

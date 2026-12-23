@@ -32,6 +32,9 @@ struct Matrix {
     Fix m[4][3] = {{ONE, 0, 0}, {0, ONE, 0}, {0, 0, ONE}, {0, 0, 0}};
 
     static Matrix turnedY(Angle a);
+    static Matrix turnedZ(Angle a);
+    static Matrix moved(const Vector& v) { return {{{ONE, 0, 0}, {0, ONE, 0}, {0, 0, ONE}, {v.x, v.y, v.z}}}; }
+    static Matrix scaled(Fix x, Fix y, Fix z) { return {{{x, 0, 0}, {0, y, 0}, {0, 0, z}, {0, 0, 0}}}; }
     static Matrix euler(Angle x, Angle y, Angle z);  // the order the animations and the lights have them in
     Vector place() const { return {m[3][0], m[3][1], m[3][2]}; }
     void setPlace(const Vector& v) { m[3][0] = v.x, m[3][1] = v.y, m[3][2] = v.z; }

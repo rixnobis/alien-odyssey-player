@@ -212,7 +212,7 @@ bool Menu::choose(Choice& result) {
 
 Menu::Choice Menu::run() {
     page_ = Main;
-    host.scr.dac = black();
+    fadeTo(black());
     draw();
     fadeTo(colours_);
     host.input();
@@ -280,6 +280,9 @@ void Credits::drawPage(Canvas& c, int page, int picture) {
 
 void Credits::run() {
     int page = -1;
+    fadeTo(black());
+    clearScreen();
+    host.show(500);
     playFilms("INTRO/DATA/FULLCRED.SCR", {.colours = Colours::FadeIn,
                                           .swapHalves = true,
                                           .ask = false,

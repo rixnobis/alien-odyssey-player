@@ -101,12 +101,12 @@ struct Matrix4 {
 };
 
 // `nearest` and `farthest` are along z, which goes towards the viewer.
-Matrix4 perspective(Angle field, Fix nearest, Fix farthest) {
+Matrix4 perspective(Angle field, Fix aspect, Fix nearest, Fix farthest) {
     const Angle half = field / 2;
     const Fix depth = subtract(farthest, nearest);
     Matrix4 r;
     r.m[1][1] = divide(cosine(half), sine(half));
-    r.m[0][0] = divide(r.m[1][1], Renderer::ASPECT);
+    r.m[0][0] = divide(r.m[1][1], aspect);
     r.m[2][2] = divide(add(farthest, nearest), depth);
     r.m[2][3] = -ONE;
     r.m[3][2] = (Fix)((uint32_t)((int64_t)farthest * nearest / depth) * (uint32_t)-2);
@@ -327,6 +327,7 @@ class Painter {
 
     // Lit when there are shades in the points.
     void textured(const TextureMap& map, bool lit, const Point& a, const Point& b, const Point& c) const {
+        if (lit && map.w == 256 && map.h == 256 && map.px.size() >= 256 * 256) return drawLarge(map, a, b, c);
         if (map.w <= 0 || map.h <= 0 || map.px.size() < (size_t)map.w * (size_t)map.h) return;
         lit ? drawTextured<true>(map, a, b, c) : drawTextured<false>(map, a, b, c);
     }
@@ -339,6 +340,7 @@ class Painter {
 
     template <bool LIT>
     void drawTextured(const TextureMap& map, const Point& a, const Point& b, const Point& c) const;
+    void drawLarge(const TextureMap& map, const Point& a, const Point& b, const Point& c) const;
     void nearer(int at, uint32_t z, uint8_t colour) const {
         if (!to_.has(at) || z >> 16 >= to_.depth[at]) return;
         to_.depth[at] = (uint16_t)(z >> 16);
@@ -420,7 +422,8 @@ void Painter::drawTextured(const TextureMap& map, const Point& p, const Point& q
     });
 }
 
-void Painter::flat(uint8_t colour, const Point& p, const Point& q, const Point& r) const {
+// The corners from the top down, in the order the simple triangles have them where two are equally high.
+Triangle simpleTriangle(const Point& p, const Point& q, const Point& r, int width) {
     const Point *a = &p, *b = &q, *c = &r;
     if (a->y > b->y) {
         if (c->y <= b->y) std::swap(a, c);
@@ -432,8 +435,11 @@ void Painter::flat(uint8_t colour, const Point& p, const Point& q, const Point& 
         std::swap(b, c);
         if (a->y > b->y) std::swap(a, b);
     }
-    Triangle t(a, b, c, to_.w);
-    if (t.whole.rows == 0) return;
+    return {a, b, c, width};
+}
+
+// How a value changes over one of those.
+Slope simpleSlope(const Triangle& t, Fix va, Fix vb, Fix vc) {
     const bool rightwards = t.area >= 0;
     // One that does not fit is cut off here, not 0.
     auto gradient = [&](int64_t v) {
@@ -443,11 +449,19 @@ void Painter::flat(uint8_t colour, const Point& p, const Point& q, const Point& 
         const Fix f = (Fix)(uint32_t)(size / d);
         return (v < 0) == rightwards ? negative(f) : f;
     };
-    const Fix ab = subtract((Fix)b->z, (Fix)a->z), ac = subtract((Fix)c->z, (Fix)a->z);
-    Slope z;
-    z.right = gradient(t.across(ab, ac));
-    z.now = sum((Fix)a->z, z.right >> 1, z.right & 1);
-    z.down = add((Fix)((uint32_t)(t.whole.slope >> 16) * (uint32_t)z.right), gradient(t.along(ab, ac)));
+    const Fix ab = subtract(vb, va), ac = subtract(vc, va);
+    Slope s;
+    s.right = gradient(t.across(ab, ac));
+    s.now = sum(va, s.right >> 1, s.right & 1);
+    s.down = add((Fix)((uint32_t)(t.whole.slope >> 16) * (uint32_t)s.right), gradient(t.along(ab, ac)));
+    return s;
+}
+
+void Painter::flat(uint8_t colour, const Point& p, const Point& q, const Point& r) const {
+    Triangle t = simpleTriangle(p, q, r, to_.w);
+    if (t.whole.rows == 0) return;
+    const bool rightwards = t.area >= 0;
+    Slope z = simpleSlope(t, (Fix)t.a->z, (Fix)t.b->z, (Fix)t.c->z);
     eachRow(
         t, to_.w,
         [&](int from, int to) {
@@ -458,6 +472,39 @@ void Painter::flat(uint8_t colour, const Point& p, const Point& q, const Point& 
                 for (int at = from; at > to;) nearer(--at, now -= (uint32_t)z.right, colour);
         },
         [&](bool carry) { z.next(carry); });
+}
+
+// With a picture of 256 x 256 the bytes of a place are enough to find a colour, and the original has a way of its own.
+void Painter::drawLarge(const TextureMap& map, const Point& p, const Point& q, const Point& r) const {
+    Triangle t = simpleTriangle(p, q, r, to_.w);
+    if (t.whole.rows == 0) return;
+    auto value = [&](Along i) { return simpleSlope(t, t.a->at[i], t.b->at[i], t.c->at[i]); };
+    std::array<Slope, 4> all = {simpleSlope(t, (Fix)t.a->z, (Fix)t.b->z, (Fix)t.c->z), value(SHADE), value(U), value(V)};
+    auto row = [&](int from, int to) {
+        std::array<uint32_t, 4> now;
+        for (size_t i = 0; i < 4; i++) now[i] = (uint32_t)all[i].now;
+        auto dot = [&](int at) {
+            const uint8_t texel = map.px[(now[3] >> 8 & 0xff00) | (now[2] >> 16 & 0xff)];
+            if (!texel || !to_.has(at) || to_.depth[at] < now[0] >> 16) return;
+            to_.depth[at] = (uint16_t)(now[0] >> 16);
+            // On a triangle as thin as a line the light can be anything; the original then looks behind its table.
+            const uint32_t light = now[1] >> 16 & 0xff;
+            to_.picture[at] = light < SHADES ? shades_[light << 8 | texel] : 0;
+        };
+        if (t.area >= 0)
+            for (int at = from; at < to; at++) {
+                dot(at);
+                for (size_t i = 0; i < 4; i++) now[i] += (uint32_t)all[i].right;
+            }
+        else
+            for (int at = from; at > to;) {
+                for (size_t i = 0; i < 4; i++) now[i] -= (uint32_t)all[i].right;
+                dot(--at);
+            }
+    };
+    eachRow(t, to_.w, row, [&](bool carry) {
+        for (Slope& s : all) s.next(carry);
+    });
 }
 
 void Painter::line(const Point& from, const Point& to) const {
@@ -564,8 +611,8 @@ namespace {
 
 class Scene {
   public:
-    Scene(const ModelStore& models, const Camera& camera, const Light& light, const Target& target, Matrix& toMesh);
-    void drawAll(const ModelStore& models);
+    Scene(const uint8_t* shades, const Eye& eye, const Target& target, Matrix& toMesh);
+    void drawAll(const std::vector<Instance*>& shown);
 
   private:
     Target target_;
@@ -607,18 +654,17 @@ const Material& defaultMaterial() {
     return m;
 }
 
-Scene::Scene(const ModelStore& models, const Camera& camera, const Light& light, const Target& target, Matrix& toMesh)
-    : target_(target), view_(target.w, target.h), painter_(target, models.shades()), toMesh_(toMesh) {
-    invert(camera.matrix(), toCamera_);
-    toScreen_ = toCamera_ * perspective(camera.field, negative(camera.near), negative(camera.far));
+Scene::Scene(const uint8_t* shades, const Eye& eye, const Target& target, Matrix& toMesh)
+    : target_(target), view_(target.w, target.h), painter_(target, shades), strength_(eye.strength), toMesh_(toMesh) {
+    invert(eye.camera, toCamera_);
+    toScreen_ = toCamera_ * perspective(eye.field, eye.aspect, negative(eye.near), negative(eye.far));
     Matrix fromCamera;
-    invert(Matrix::euler(light.x, light.y, 0) * toCamera_, fromCamera);
+    invert(eye.light * toCamera_, fromCamera);
     lamp_ = {fromCamera.m[0][2], fromCamera.m[1][2], fromCamera.m[2][2]};
-    strength_ = light.distance ? reciprocal(light.distance) : 0;
 }
 
-void Scene::drawAll(const ModelStore& models) {
-    for (const Instance* i : models.shown()) draw(*i, toCamera_, toScreen_, defaultMaterial(), 0);
+void Scene::drawAll(const std::vector<Instance*>& shown) {
+    for (const Instance* i : shown) draw(*i, toCamera_, toScreen_, defaultMaterial(), 0);
 }
 
 void Scene::draw(const Instance& i, const Matrix& toCamera, const Matrix4& toScreen, const Material& material,
@@ -737,9 +783,19 @@ void Scene::drawFace(const Mesh& m, const Mesh::Face& f, const Material& materia
             p[i] = &relit[i];
         }
     uint8_t colour = 0;
-    if (!material.map)
+    if (!material.map) {
         colour = (uint8_t)(material.lit ? light_.shade(material, f.normal, material.range * ONE) / ONE + material.base
                                         : material.base);
+    } else if (material.lit && material.flat) {
+        int16_t n[3];
+        for (int i = 0; i < 3; i++) n[i] = turned ? (int16_t)-f.normal[i] : f.normal[i];
+        const Fix light = light_.shade(material, n, (SHADES - 1) * ONE) / ONE * ONE;
+        for (size_t i = 0; i < 3; i++) {
+            if (p[i] != &relit[i]) relit[i] = *p[i];
+            relit[i].at[SHADE] = light;
+            p[i] = &relit[i];
+        }
+    }
 
     const unsigned outside = p[0]->outside | p[1]->outside | p[2]->outside;
     if (!outside) return drawTriangle(material, colour, *p[0], *p[1], *p[2]);
@@ -813,19 +869,27 @@ Matrix Camera::matrix() const {
     return m;
 }
 
-void Renderer::draw(const ModelStore& models, const Camera& camera, const Light& light, Canvas& picture,
+void Renderer::draw(const std::vector<Instance*>& shown, const uint8_t* shades, const Eye& eye, Canvas& picture,
                     std::vector<uint16_t>& depth) {
     const size_t size = (size_t)picture.w * (size_t)picture.h;
     if (size == 0 || picture.px.size() < size) return;
     if (depth.size() < size) depth.resize(size, 0xffff);
-    Scene(models, camera, light, {picture.px.data(), depth.data(), picture.w, picture.h}, toMesh_).drawAll(models);
+    Scene(shades, eye, {picture.px.data(), depth.data(), picture.w, picture.h}, toMesh_).drawAll(shown);
+}
+
+void Renderer::draw(const ModelStore& models, const Camera& camera, const Light& light, Canvas& picture,
+                    std::vector<uint16_t>& depth) {
+    draw(models.shown(), models.shades(),
+         {camera.matrix(), Matrix::euler(light.x, light.y, 0), light.distance ? reciprocal(light.distance) : 0,
+          camera.field, ASPECT, camera.near, camera.far},
+         picture, depth);
 }
 
 Renderer::Seen Renderer::project(const Camera& camera, const Vector& p) {
     Matrix toCamera;
     invert(camera.matrix(), toCamera);
     const Vector v = toCamera.apply(p);
-    const Matrix4 m = perspective(camera.field, camera.near, camera.far);
+    const Matrix4 m = perspective(camera.field, ASPECT, camera.near, camera.far);
     return {mul(v.x, m.m[0][0]), mul(v.y, m.m[1][1]), add(mul(v.z, m.m[2][2]), m.m[3][2]), negative(v.z)};
 }
 

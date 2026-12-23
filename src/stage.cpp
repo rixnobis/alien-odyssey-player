@@ -98,6 +98,7 @@ Stage::End Stage::playFilms(const std::string& list, Show how) {
         if (how.colours == Colours::FadeIn) how.colours = Colours::Apply;
         how.subtitles = 0;
     }
+    host.audio.stopFilm();
     return End::Finished;
 }
 
@@ -108,7 +109,7 @@ Stage::End Stage::playFilm(const std::string& name, Show how) {
     canvas.resize(film.w, film.h);
     if (film.h < Screen::H) clearScreen();
     auto pressed = [](const Input& in) { return in.fire || in.shield || in.enter; };
-    bool held = pressed(host.input());
+    bool held = how.ask && pressed(host.input());
     Fader fader;
     double start = host.now();
     End end = End::Finished;
@@ -129,19 +130,25 @@ Stage::End Stage::playFilm(const std::string& name, Show how) {
         }
         fader.step(host.scr.dac);
         if (left > 0) left--;
-        host.showUntil(start + film.nextTime());
+        host.showUntil(start + film.time());  // the sound is one picture behind, so the first one is gone at once
         if (left >= 0) continue;
         Input in = host.input();
+        bool atOnce = how.colours == Colours::Keep;
         if (in.escape && how.ask) {
             double asked = host.now();
-            if (askToLeave(how.shadedQuestion)) end = End::Left;
-            put(canvas);
+            if (askToLeave(how.shadedQuestion)) {
+                end = End::Left;
+                atOnce = true;
+            } else {
+                put(canvas);
+            }
             start += host.now() - asked;
         } else if (in.escape || (pressed(in) && !held)) {
             end = End::Skipped;
+            atOnce |= in.escape;
         }
         held = pressed(in);
-        if (end != End::Finished && how.colours == Colours::Keep) {
+        if (end != End::Finished && atOnce) {
             host.audio.stopFilm();
             return end;
         }
@@ -216,7 +223,7 @@ bool Stage::askToLeave(bool shaded) {
             done = true;
         }
     }
-    put(under);
+    if (!leave) put(under);
     host.audio.pause(false);
     return leave;
 }

@@ -66,7 +66,8 @@ class Stage {
         uint32_t subtitles = 0;    // where the program has them, for the first film
         std::function<void(Canvas&, const Film&)> over = {};  // draws something more
     };
-    // Plays videos in a row, from a list such as FOREST/DATA/INTRO.SCR. A click or Enter skips the rest.
+    // Plays videos in a row, from a list such as FOREST/DATA/INTRO.SCR. A click or Enter skips the rest, and the picture
+    // fades while the video goes on. After Esc, or when the player leaves, it stands still on the screen.
     End playFilms(const std::string& list, Show how);
     End playFilm(const std::string& name, Show how);
 

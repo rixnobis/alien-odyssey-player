@@ -18,6 +18,7 @@ struct Material {
     std::string name;
     const TextureMap* map = nullptr;
     bool lit = false, twoSided = false;
+    bool flat = false;  // a face has the same light everywhere
     Fix ambient = 0, diffuse = 0, shine = 0, power = 0;
     Fix across = ONE, down = ONE;  // how often the picture repeats; negative is mirrored
     int base = 0, range = 0;       // colours of a surface without a picture
@@ -53,5 +54,15 @@ struct Mesh {
 // Works out normals, edges and groups. Vertices are split where the material, the place in the picture or the normal of
 // their faces differ, and put together where nothing does.
 void prepare(Mesh& m);
+
+// The 3D library's files. `name` is for the message of the std::runtime_error when one makes no sense.
+std::vector<TextureMap> readPictures(const Bytes& file, const std::string& name);
+
+struct NamedMesh {
+    Mesh mesh;  // as in the file, before prepare()
+    std::vector<std::string> materials;
+    std::vector<uint16_t> ofFaces;  // 0 is none, 1 the first of `materials`
+};
+std::vector<NamedMesh> readMeshes(const Bytes& file, const std::string& name);
 
 }  // namespace foot

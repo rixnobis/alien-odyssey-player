@@ -1,5 +1,7 @@
 #include "story.h"
 
+#include "title.h"
+
 Opening::Opening(Host& host, const Settings& settings) : Stage(host, settings) {
     needProgram(PROGRAM);
     needFont(small, "GLOBAL/FONT.BIN", 13);
@@ -8,20 +10,15 @@ Opening::Opening(Host& host, const Settings& settings) : Stage(host, settings) {
 // Between the last logo and the film the original has a title of its 3D library, which is not here yet.
 bool Opening::run() {
     constexpr uint32_t SUBTITLES = 0x8bb84;
-    struct {
-        const char* list;
-        Show how;
-    } const films[] = {{"ALOGO", {.ask = false}},
-                       {"PHILLOGO", {.ask = false}},
-                       {"ARGOLOGO", {.ask = false}},
-                       {"FULLINT", {.swapHalves = true, .ask = false, .subtitles = SUBTITLES}}};
-    for (const auto& f : films) {
-        End e = playFilms(std::string("INTRO/DATA/") + f.list + ".SCR", f.how);
+    host.input();
+    for (const std::string logo : {"ALOGO", "PHILLOGO", "ARGOLOGO"}) {
+        if (playFilms("INTRO/DATA/" + logo + ".SCR", {.ask = false}) != End::Finished) return false;
+        if (logo == "ARGOLOGO") fadeTo(black());
         host.scr.dac = black();
         clearScreen();
-        if (e != End::Finished) return false;
     }
-    return true;
+    if (!Title(host, settings).run()) return false;
+    return playFilms("INTRO/DATA/FULLINT.SCR", {.swapHalves = true, .ask = false, .subtitles = SUBTITLES}) == End::Finished;
 }
 
 Village::Village(Host& host, const Settings& settings, int which) : Stage(host, settings), which_(which) {
@@ -35,10 +32,12 @@ Village::Village(Host& host, const Settings& settings, int which) : Stage(host, 
 Outcome Village::run() {
     const std::string folder = "VILLAGE" + std::to_string(which_) + "/DATA/";
     // The second village has a list of opening films too, but its program never plays it.
-    if (which_ == 1 && playFilms(folder + "INTRO.SCR", {.shadedQuestion = false}) == End::Left) return Outcome::Left;
+    End e = which_ == 1 ? playFilms(folder + "INTRO.SCR", {.shadedQuestion = false}) : End::Finished;
+    if (e != End::Finished) fadeTo(black());
     host.scr.dac = black();
     clearScreen();
-    End e = playFilms(folder + "SEQ.SCR", {.colours = Colours::FadeIn, .subtitles = which_ == 1 ? 0x5651cu : 0x564a0u});
+    if (e == End::Left) return Outcome::Left;
+    e = playFilms(folder + "SEQ.SCR", {.colours = Colours::FadeIn, .subtitles = which_ == 1 ? 0x5651cu : 0x564a0u});
     fadeTo(black());
     clearScreen();
     return e == End::Left ? Outcome::Left : Outcome::Won;
