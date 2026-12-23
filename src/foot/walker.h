@@ -34,6 +34,7 @@ class Walker : public Fighter3D {
         int postures;               // in a line of `next`
         int stands;                 // the animation while he thinks
         int lies;                   // the posture of a dead one
+        int down;                   // and his wish, when he is found that way
         unsigned settled;           // a bit for each posture in which a fulfilled wish is forgotten
         Angle step;                 // turns by so much in a picture
         Angle bend;                 // walks on when he is off by less

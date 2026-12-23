@@ -12,7 +12,7 @@ The whole game, from the logos to the end:
 
 | Part | |
 | --- | --- |
-| Logos and opening film | yes, but for the title of the 3D library |
+| Logos, title of the 3D library, opening film | yes |
 | Forest: the chase on hover bikes | yes |
 | First village | yes |
 | Comms bunker, on foot | yes |
@@ -26,7 +26,13 @@ The forest and the mine were compared with the original programs, given the same
 whole rides on both difficulties. The forest is the same in every picture and every sound. So is the mine, except that
 the original's sight leaves a few points standing at the lower edge of the window, which are cleared here.
 
-The parts on foot were compared room by room: @@SWEEP@@
+The parts on foot were compared room by room: every room of both levels with everything in it, on both difficulties, with
+random keys, 210 runs and 132 000 pictures. The game went the same way in all of them. Of the pictures 13 are not the
+same, each by one point, not counting a place that lies in the dark: there the original shows left-over pieces of the
+last room and this player shows black. Terminals, doors with a tune, the truck ride and saved games were compared too.
+
+The opening with its animated title, the credits, the menu and both villages were compared as well, and are the same picture
+for picture and in the sound of their films. In the menu a mouse points at the rows here; the original only steps with it.
 
 Text and subtitles come in the six languages of the disc: English, Dutch, German, French, Spanish and Italian.
 

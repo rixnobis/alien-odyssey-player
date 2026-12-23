@@ -161,7 +161,14 @@ void World::lookFrom(int views) {
 // ---- one picture ----
 
 void World::readKeys() {
+    const Input before = input_;
     input_ = host.input();
+    // A move of the mouse waits until a screen asks for it, also through a film.
+    if (!input_.moved && before.moved && !pointerTaken_) {
+        input_.moved = true;
+        input_.x = before.x;
+        input_.y = before.y;
+    }
     pointerTaken_ = false;
     for (size_t i = 1; i < keys_.size(); i++)
         if (input_.keys[i] && !held_[i]) lastTyped_ = (int)i;
@@ -172,10 +179,12 @@ void World::readKeys() {
 
 bool World::readPointer() {
     if (input_.moved && !pointerTaken_) {
-        pointerX = std::clamp(input_.x, 10, 300);
-        pointerY = std::clamp(input_.y, 5, 180);
+        pointerX = input_.x;
+        pointerY = input_.y;
         pointerTaken_ = true;
     }
+    pointerX = std::clamp(pointerX, 10, 300);
+    pointerY = std::clamp(pointerY, 5, 180);
     return input_.fire;
 }
 
@@ -245,11 +254,12 @@ void World::draw() {
         const Room::View& v = room().views[view][room().variant ? 1 : 0];
         if (view != viewDrawn_) {
             viewDrawn_ = view;
+            camera = files.cameras[(size_t)view];
             files.setView(view);
             setBackground(v.volume, v.pan);
         }
         files.draw(c, depth_);
-        renderer.draw(models, files.cameras[(size_t)view], {(Angle)v.lightX, (Angle)v.lightY, v.light}, c, depth_);
+        renderer.draw(models, camera, {(Angle)v.lightX, (Angle)v.lightY, v.light}, c, depth_);
     }
     panel->draw(c);
     drawSubtitle(c);

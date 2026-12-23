@@ -59,6 +59,7 @@
     <ClInclude Include="..\..\src\script.h" />
     <ClInclude Include="..\..\src\stage.h" />
     <ClInclude Include="..\..\src\story.h" />
+    <ClInclude Include="..\..\src\title.h" />
     <ClInclude Include="..\..\src\xmi.h" />
     <ClInclude Include="..\..\third_party\Nuked-OPL3\opl3.h" />
     <ClInclude Include="..\..\third_party\SDL_build_config.h" />
@@ -112,6 +113,7 @@
     <ClCompile Include="..\..\src\soundfont.cpp" />
     <ClCompile Include="..\..\src\stage.cpp" />
     <ClCompile Include="..\..\src\story.cpp" />
+    <ClCompile Include="..\..\src\title.cpp" />
     <ClCompile Include="..\..\src\xmi.cpp" />
     <ClCompile Include="..\..\third_party\Nuked-OPL3\opl3.c" />
   </ItemGroup>
