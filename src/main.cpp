@@ -55,6 +55,7 @@ void usage(const char* self) {
                  "  --unhurt             with --auto, nobody of ours can die\n"
                  "  --watch              with --auto, see every video to its end\n"
                  "  --keys <file>        with --auto, the keys to press on foot, a line for each picture\n"
+                 "  --saves <folder>     where the parts on foot keep saved games\n"
                  "  --log <file>         with --auto, write down what it does\n"
                  "  --record <folder>    with --auto, save the pictures and the sound\n"
                  "  --every <number>     with --record, save only one picture in so many\n",
@@ -179,6 +180,14 @@ class Player {
         return true;
     }
 
+    // Beside the settings. Tests may ask for another one; without a window and without that there is none.
+    std::string savesHere;
+    std::string saveFolder() const {
+        if (!savesHere.empty()) return savesHere;
+        const size_t name = settingsPath_.find_last_of("/\\");
+        return name == std::string::npos ? "" : settingsPath_.substr(0, name + 1) + "savegame";
+    }
+
     // Folders given in the launcher are remembered, those on the command line are not.
     void addFolder(const std::string& path, bool remember = false) {
         if (!data.addRoot(path)) {
@@ -219,6 +228,11 @@ class Player {
     // A part on foot by its name, or a level or a saved game in a file.
     void walk(const std::string& what) {
         OnFoot part(host, settings);
+        part.saveFolder = saveFolder();
+        part.keepSettings = [this](bool subtitles) {
+            settings.subtitles = subtitles;
+            save();
+        };
         Bytes text;
         const bool named = what == "commbunk" || what == "armoury";
         if (named) {
@@ -228,7 +242,8 @@ class Player {
             if (!in) throw std::runtime_error("cannot read " + what);
             text.assign(std::istreambuf_iterator<char>(in), {});
         }
-        std::printf("%s\n", part.run(text) == Outcome::Won ? "won" : "over");
+        static constexpr const char* NAMES[] = {"won", "lost", "left"};
+        std::printf("%s\n", NAMES[(int)part.run(text)]);
     }
 
     void playGame() {
@@ -399,7 +414,7 @@ class Player {
 };
 
 int run(int argc, char** argv) {
-    std::string action, arg, recordFolder, logFile, keysFile, soundFont;
+    std::string action, arg, recordFolder, logFile, keysFile, soundFont, saves;
     std::vector<std::string> roots;
     int language = -1, frames = 0, every = 1;
     uint32_t seed = 0;
@@ -432,6 +447,7 @@ int run(int argc, char** argv) {
         else if (a == "--record") recordFolder = next();
         else if (a == "--log") logFile = next();
         else if (a == "--keys") keysFile = next();
+        else if (a == "--saves") saves = next();
         else if (a == "--every") every = std::max(std::atoi(next().c_str()), 1);
         else {
             usage(argv[0]);
@@ -470,6 +486,7 @@ int run(int argc, char** argv) {
     }
     if (automatic) p->host.runHeadless(&robot);
     else if (!p->window()) return 1;
+    p->savesHere = saves;
     if (language >= 0) p->settings.language = language;
     if (expert) p->settings.hard = true;
     p->host.seed(seed ? seed : automatic ? 1 : (uint32_t)SDL_GetPerformanceCounter());

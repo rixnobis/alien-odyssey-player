@@ -27,28 +27,8 @@ Menu::Menu(Host& host, Settings& settings, std::function<void()> save)
                {0x8a17c, {1, 2, 3}}}};
 }
 
-// An IFF picture of the kind "PBM ": big-endian chunk sizes, a palette, and rows of bytes packed in runs.
 void Menu::loadBackground(const std::string& name) {
-    Bytes b = needFile(name);
-    auto big = [&](size_t o) { return o + 4 <= b.size() ? (uint32_t)b[o] << 24 | b[o + 1] << 16 | b[o + 2] << 8 | b[o + 3] : 0u; };
-    back_.resize(Screen::W, Screen::H);
-    for (size_t o = 12; o + 8 <= b.size();) {
-        const std::string kind(b.begin() + (long)o, b.begin() + (long)o + 4);
-        const size_t size = big(o + 4), end = std::min(b.size(), o + 8 + size);
-        size_t p = o + 8, to = 0;
-        if (kind == "CMAP")
-            for (; p < end && to < colours_.size(); to++) colours_[to] = b[p++] >> 2;
-        while (kind == "BODY" && p < end && to < back_.px.size()) {
-            const int n = (int8_t)b[p++];
-            if (n >= 0) {
-                for (int i = 0; i <= n && p < end && to < back_.px.size(); i++) back_.px[to++] = b[p++];
-            } else if (n != -128 && p < end) {
-                for (int i = 0; i <= -n && to < back_.px.size(); i++) back_.px[to++] = b[p];
-                p++;
-            }
-        }
-        o += 8 + size + (size & 1);
-    }
+    readLbm(needFile(name), back_, colours_);
     screen_ = back_;
 }
 

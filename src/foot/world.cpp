@@ -7,12 +7,15 @@
 #include "makers.h"
 #include "panel.h"
 #include "player.h"
+#include "terminals.h"
+#include "truck.h"
 
 namespace foot {
 
 namespace {
 constexpr uint32_t KEY_NUMBERS = 0xbb0a0;  // which key does what, as the program has it without any settings
 constexpr int LAST_ROOM = 76;
+constexpr int ESCAPE = 1;  // on a PC keyboard
 }  // namespace
 
 Actor::Actor(World& w, Type t, unsigned f) : world(w), type(t), flags((uint16_t)f), room(w.roomNumber) {}
@@ -82,7 +85,10 @@ Actor* World::find(Actor::Type t) const {
 void World::begin() {
     removeAll();
     roomNumber = -1;
-    paused = false;
+    paused = terminal = truck = left = false;
+    loadThis.clear();
+    audioKey->close();
+    audioKey->touched = nullptr;
     // The player is made after the room, but has the first place.
     firstPlace_ = 1;
     enterRoom(player.room);
@@ -155,9 +161,15 @@ void World::lookFrom(int views) {
 // ---- one picture ----
 
 void World::readKeys() {
-    const Input in = host.input();
+    input_ = host.input();
     for (size_t i = 0; i < keys_.size(); i++)
-        keys_[i] = !in.keys[i] ? Up : keys_[i] == Eaten ? Eaten : Down;
+        keys_[i] = !input_.keys[i] ? Up : keys_[i] == Eaten ? Eaten : Down;
+}
+
+int World::lastTyped() const {
+    for (size_t i = 1; i < keys_.size(); i++)
+        if (keys_[i] != Up) return (int)i;
+    return 0;
 }
 
 bool World::key(Key k) const { return typed(program.at(KEY_NUMBERS, k)); }
@@ -165,7 +177,31 @@ void World::eat(Key k) {
     if (key(k)) keys_[(size_t)program.at(KEY_NUMBERS, k)] = Up;
 }
 
+// A screen of its own instead of the room.
+void World::useTerminal() {
+    const int before = room().variant;
+    holdLoops(true);
+    runTerminal(*this);
+    if (room().variant != before) enterRoom(player.room);
+    else if (!toPrison) fadeIn();
+    paused = terminal = false;
+    holdLoops(false);
+}
+
 bool World::picture() {
+    if (truck) {
+        truck = false;
+        branchTune(-2);
+        changeTune();
+        player.result = rideTruck(*this) ? 2 : 1;
+        stopSounds();
+        stopTune();
+        return false;
+    }
+    if (terminal) {
+        changeTune();
+        useTerminal();
+    }
     readKeys();
     for (Colour& c : room().colours) c.stoodOn = false;
     for (size_t i = 0; i < ACTORS; i++) {
@@ -178,12 +214,17 @@ bool World::picture() {
     host.scr.px = {};
     std::ranges::copy(stage.picture.px, host.scr.px.begin());
     host.show(Stage::TICK);
-    return true;
+    if (panel->life && !paused && typed(ESCAPE)) {
+        panel->openMenu();
+        paused = true;
+    }
+    return player.result == 0;
 }
 
 void World::draw() {
     Canvas& c = stage.picture;
     if (paused) {
+        panel->menu(c);
         drawFilm(c);
         return;
     }

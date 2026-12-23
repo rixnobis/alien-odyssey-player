@@ -64,6 +64,8 @@ void Psaph::start(int number) {
 void Psaph::startWished() { start(world.program.byteAt(NEXT + (uint32_t)(posture + wish * POSTURES))); }
 
 void Psaph::run() {
+    if (world.unhurt || world.healed) life = FULL;
+    world.healed = false;
     if (life > 0) {
         if (life > FULL) life = FULL;
         world.panel->life = std::max((int)((int64_t)life * 2 / ONE), 1);
