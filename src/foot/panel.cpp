@@ -13,7 +13,7 @@ namespace {
 
 // Sprites
 constexpr int FRAME = 0x23e, BADGE = 0x23f, KEY = 0x240, HANDS = 0x241, DIGITS = 0x24b, PER_CENT = 0x255, COLON = 0x256,
-              HEART = 0x257, MENU = 0x25b;
+              HEART = 0x257, MENU = 0x25b, TUNES = 0x25c;  // the last are the audio key's
 
 // Lists of a word in the six languages
 constexpr uint32_t OPTIONS = 0xc64c2, LEAVE = 0xc650a, SUBTITLES = 0xc653a, MUSIC = 0xc659a, EFFECTS = 0xc65ca,
@@ -46,6 +46,7 @@ Panel::Panel(World& w) : world_(w), writer_{sprites, w.program} {
     sprites.load(d, "GLOBAL/FONT.BIN", 0);
     sprites.load(d, "GRAPHICS/PANEL/PANEL.BIN", FRAME);
     sprites.load(d, "GRAPHICS/PANEL/SAVEGAME.BIN", MENU);
+    sprites.load(d, "GRAPHICS/AUDIOKEY/AUDIOKEY.BIN", TUNES);
 }
 
 // ---- over the rooms ----
