@@ -1,5 +1,3 @@
-#include "fighters.h"
-
 #include "makers.h"
 #include "walker.h"
 #include "weapons.h"
@@ -108,6 +106,7 @@ class Lizard : public Walker {
     enum { Bite = 3, SpitOut = 4, Rest = 0x15 };
 
   public:
+    bool gone() const override { return lies(); }
     Lizard(World& w, Fighter& r) : Walker(w, KIND, r, "LZ-hed"), head_(part("LZ-hed")), pause_(r.shots) {}
 
   private:
@@ -570,42 +569,7 @@ class DakMaster : public Walker {
     }
 };
 
-// ---- what a centurian's shield looks like when it is hit ----
-
-class ShieldFlash : public Actor {
-  public:
-    ShieldFlash(World& w, Fix atX, Fix atZ, Angle a) : Actor(w, SHIELD_FLASH, PUSHED | KNOWN) {
-        x = atX;
-        z = atZ;
-        yaw = a;
-        body_ = w.models.take(Models::Shield);
-        body_->start(0);
-        w.models.show(*body_);
-    }
-    ~ShieldFlash() override { world.models.release(body_); }
-
-    void run() override {
-        if (over_) return world.remove(*this);
-        if (!awake()) return;
-        if (body_->atEnd()) over_ = true;  // it is still seen in this picture
-        else body_->step();
-        y = add(world.height(x, z), fix(35));
-        body_->root.matrix = Matrix::turnedY((Angle)(TURN_HALF - yaw));
-        body_->root.matrix.setPlace({x, y, z});
-    }
-
-  private:
-    Instance* body_;
-    bool over_ = false;
-};
-
 }  // namespace
-
-Fix* shieldOf(Actor& a) {
-    return a.type == Actor::CENTURIAN || a.type == Actor::DAK_MASTER ? &static_cast<Walker&>(a).shield : nullptr;
-}
-
-void shieldFlash(World& w, Fix x, Fix z, Angle yaw) { w.add<ShieldFlash>(x, z, yaw); }
 
 void makeFighter(World& w, Object& o) {
     Fighter& r = o.as<Fighter>();

@@ -4,11 +4,15 @@
 
 namespace foot {
 
-// What a shot has to break before it hurts a CENTURIAN or a DAK_MASTER; null for everybody else. While it is above 0
-// only this goes down, there is no HIT, and the flash of the shield is seen.
-Fix* shieldOf(Actor& a);
+class Fighter3D : public Actor {
+  public:
+    Fighter3D(World& w, Type type, Fighter& r) : Actor(w, type, PUSHED | KNOWN), record(r) {}
 
-// The shield of a centurian lights up: it hangs over a place on the floor, turned as he is.
-void shieldFlash(World& w, Fix x, Fix z, Angle yaw);
+    // Lies there, whatever the flags say.
+    virtual bool gone() const = 0;
+
+    Fighter& record;  // in the room; its x and z are where he wanted to go in his last turn, even through a wall
+    Fix shield = 0;   // of a CENTURIAN and a DAK_MASTER: it has to be broken before a shot is a HIT
+};
 
 }  // namespace foot

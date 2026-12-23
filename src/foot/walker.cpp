@@ -33,7 +33,7 @@ bool wallNear(World& w, Fix x, Fix z, Fix distance) {
 }
 
 Walker::Walker(World& w, const Kind& k, Fighter& r, const char* prize)
-    : Actor(w, k.type, PUSHED | KNOWN), kind(k), record(r), body(w.models.take(k.model)), animation(k.stands),
+    : Fighter3D(w, k.type, r), kind(k), body(w.models.take(k.model)), animation(k.stands),
       prize_(part(prize)) {
     x = r.x;
     z = r.z;
@@ -69,6 +69,8 @@ int Walker::entry(int offset) const {
     return world.program.byteAt(kind.animations + (uint32_t)(animation * ENTRY + offset));
 }
 
+bool Walker::lies() const { return entry(0) == kind.lies && body->atEnd(); }
+
 template <class F>
 void Walker::eachPrize(F f) {
     for (const Prize& p : kind.prizes)
@@ -86,7 +88,7 @@ void Walker::run() {
         world.remove(*this);
         return;
     }
-    if (entry(0) == kind.lies && life <= 0 && body->atEnd()) {
+    if (lies() && life <= 0) {
         record.animation = animation;
         record.frame = body->length() - 1;
         return;

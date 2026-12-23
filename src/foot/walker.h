@@ -8,12 +8,11 @@
 
 namespace foot {
 
-class Walker : public Actor {
+class Walker : public Fighter3D {
   public:
     ~Walker() override;
     void run() final;
-
-    Fix shield = 0;
+    bool gone() const override { return false; }
 
   protected:
     // Falls down backwards, or in a small space on the spot: the wishes for both, by the side he is hit from.
@@ -77,6 +76,7 @@ class Walker : public Actor {
     void walk(Fix arrive);
     void rest() { state = Think, wish = Nothing; }
     void forget();                    // where he walks to: the next point
+    bool lies() const;                // the fall is over
     bool chance(int in) { return world.random() % in == 0; }
     bool crouches() const { return (player_->flags & LOW) != 0; }  // the player
     bool inSight(int half) const;     // the player, for eyes that see so far to both sides
@@ -86,7 +86,6 @@ class Walker : public Actor {
     void fire(Node& muzzle, int turned = 0);
 
     const Kind& kind;
-    Fighter& record;
     Instance* body;
     int state = Think, posture = 0, wish = Nothing, animation;
     World::Sound sound_;
