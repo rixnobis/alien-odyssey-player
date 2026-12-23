@@ -32,7 +32,8 @@ same, each by one point, not counting a place that lies in the dark: there the o
 last room and this player shows black. Terminals, doors with a tune, the truck ride and saved games were compared too.
 
 Both levels were also played from beginning to end, on both difficulties, by a program that presses the keys (`--auto --foot`)
-and cannot be hurt. The original, given the same keys, went the same way to the same end each time, up to 25 000 pictures.
+and cannot be hurt. The original, given the same keys, went the same way to the same end each time. In the comms bunker every
+picture is the same; in the armoury 29 of 46 664 are not, each by one to three points.
 
 The opening with its animated title, the credits, the menu and both villages were compared as well, and are the same picture
 for picture and in the sound of their films. In the menu a mouse points at the rows here; the original only steps with it.
