@@ -41,7 +41,8 @@ Walker::Walker(World& w, const Kind& k, Fighter& r, const char* prize)
     radius = k.radius;
     life = r.life;
     shield = r.shield;
-    auto used = [&](int i) { return r.path[(size_t)i].x != 0; };  // a point at exactly 0 is overlooked, as in the original
+    // A point at exactly 0 is overlooked, as in the original.
+    auto used = [&](int i) { return r.path[(size_t)i].x != 0; };
     for (int i = LAST_POINT; i >= 0; i--)
         if (used(i)) first_ = i;
     for (int i = 0; i <= LAST_POINT; i++)
