@@ -179,10 +179,12 @@ void World::readKeys() {
 
 bool World::readPointer() {
     if (input_.moved && !pointerTaken_) {
-        pointerX = std::clamp(input_.x, 10, 300);
-        pointerY = std::clamp(input_.y, 5, 180);
+        pointerX = input_.x;
+        pointerY = input_.y;
         pointerTaken_ = true;
     }
+    pointerX = std::clamp(pointerX, 10, 300);
+    pointerY = std::clamp(pointerY, 5, 180);
     return input_.fire;
 }
 
