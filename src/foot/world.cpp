@@ -223,7 +223,7 @@ bool World::picture() {
     host.show(Stage::TICK);
     // The keys are those that were down while this picture was shown, as for the original.
     readKeys();
-    if (panel->life && !paused && typed(ESCAPE)) {
+    if (panel->life && !paused && typedOnce(ESCAPE)) {
         panel->openMenu();
         paused = true;
     }

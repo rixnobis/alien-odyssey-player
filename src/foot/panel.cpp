@@ -129,6 +129,14 @@ bool Panel::waits() {
 bool Panel::lookAtInput(bool repeats) {
     if (waits()) return false;
     heldButton_ = chosen_ = world_.readPointer();
+    if (world_.typedOnce(ESCAPE)) {  // the way back, which the original has only for the saved games
+        if (page_ != Main) {
+            page_ = Main;
+            return false;
+        }
+        row_ = ReturnRow;
+        return true;
+    }
     if (world_.typed(UP)) {
         world_.pointerY = 90;
         if (!repeats) heldKey_ = UP;
