@@ -52,6 +52,10 @@ Psaph::~Psaph() { world.models.release(body); }
 int Psaph::entry(int offset) const { return world.program.byteAt(ANIMATIONS + (uint32_t)(animation * ENTRY + offset)); }
 unsigned Psaph::traits() const { return (unsigned)entry(2); }
 
+bool Psaph::canReach() const { return traits() & CROUCHED; }
+void Psaph::reach() { wish = Take; }
+bool Psaph::takes() const { return entry(1) == Take && events & TAKE; }
+
 void Psaph::start(int number) {
     animation = number;
     body->start(number);
@@ -60,6 +64,8 @@ void Psaph::start(int number) {
 void Psaph::startWished() { start(world.program.byteAt(NEXT + (uint32_t)(posture + wish * POSTURES))); }
 
 void Psaph::run() {
+    if (world.unhurt || world.healed) life = FULL;
+    world.healed = false;
     if (life > 0) {
         if (life > FULL) life = FULL;
         world.panel->life = std::max((int)((int64_t)life * 2 / ONE), 1);

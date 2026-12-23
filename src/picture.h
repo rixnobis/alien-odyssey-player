@@ -24,6 +24,9 @@ struct Sprite {
 // Sprite files: u32 count, a u32 offset for each, then {u32 width, u32 height, pixels}.
 bool loadSprites(const GameData& d, const std::string& name, std::vector<Sprite>& out);
 
+// An IFF picture of the kind "PBM ", which fills the screen.
+void readLbm(const Bytes& file, struct Canvas& picture, Palette& colours);
+
 // What a colour turns into over another one, in five strengths from 0 (not there) to 4 (solid).
 class Shade {
   public:
