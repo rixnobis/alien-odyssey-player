@@ -97,7 +97,7 @@ Lift::Lift(World& w, int n)
     if (colour.room || colour.colour) other_ = &colourOf(w, colour.room, colour.colour);
     for (const auto& l : LIFTS)
         if (l.level == w.level.name && l.room == w.roomNumber) {
-            if (part_ >= 0) table_ = l.table;  // one room shows its lift only in its second file
+            table_ = l.table;
             forward_ = l.forward;
         }
     if (colour.state == Returning) {
@@ -126,7 +126,11 @@ void Lift::setHeight() {
     int at = last_ - step_;
     if (colour.state == Returning) at = std::min(at + 1, last_);
     if (colour.state == Moving) at = std::max(at - 1, 0);
-    const Fix way = table_ ? (Fix)((double)std::bit_cast<float>(world.program.at(table_, at)) * 65536) : 0;
+    // One room shows its lift only in its second file; in the first it stays where it is, away from its start or not.
+    if (part_ < 0) at = 0;
+    const bool there = part_ >= 0 || colour.state == Returning || colour.state == Arrived;
+    const Fix way = table_ && there ? (Fix)((double)std::bit_cast<float>(world.program.at(table_, at)) * 65536)
+                                     : 0;
     if (colour.direction == 0) colour.height = add(colour.y, -way);
     if (colour.direction == 1) colour.height = add(colour.y, way);
 }
