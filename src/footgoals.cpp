@@ -37,8 +37,8 @@ const std::vector<Goal> BUNKER = {
     // The plant with the crystal
     go(32), go(34), go(40), go(41), go(42), go(44), go(45), go(46),
     go(51), kill(), take(foot::SOLDIER_HAND), go(50), use({{WEAPON_2}, {UPGRADE}}), go(51),
-    go(52), go(56), kill(), take(foot::CARTRIDGE_3), go(52), go(51), go(46), go(48),
-    {Goal::Switches}, go(46), go(51), go(52), go(56), go(58), go(60),
+    go(52), go(56), kill(), take(foot::CARTRIDGE_3), go(52), go(51), go(46), go(48), kill(),
+    {Goal::Switches, 0, {}, true}, go(46), go(51), go(52), go(56), go(58), go(60),
     use({{DATA_CONTROL}, {BEAM_PAGE}, {BEAM}, {BACK_PAGE}, {COVER_PAGE}, {COVER}, {BACK_PAGE}, {SLAVE_PAGE}, {SLAVE}}),
     // Break the lens, then the crystal
     go(58), go(56), go(52), go(51), go(46), go(45), go(44), go(42), go(43), kill(), shoot(Object::CRYSTAL),

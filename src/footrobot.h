@@ -49,7 +49,7 @@ class FootRobot {
     std::vector<Goal> goals_;
     size_t goal_ = 0;
     int clock_ = 0, since_ = 0;  // pictures; since the goal began
-    int room_ = -1;
+    int room_ = -1, goalRoom_ = -1;  // the second: where the goal began
     std::minstd_rand dice_{1};
 
     void press(foot::Key k);
@@ -66,6 +66,9 @@ class FootRobot {
     bool shootBeam(int colour);
     bool use(const Goal& g);
     bool switches();
+    int liftHere() const;
+    void toLift();
+    bool ride() const;
     bool slime();
     bool heal();
     bool fightBoss();
@@ -73,7 +76,7 @@ class FootRobot {
     // Walking
     FloorPath floor_;
     std::vector<Spot> way_;
-    int pathAge_ = 0;
+    int pathAge_ = 0, noWayUntil_ = 0;
     uint32_t into_ = 0;
     std::vector<Spot> bad_;  // where something did not work in this room
     Spot before_;            // some pictures ago

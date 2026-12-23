@@ -16,6 +16,7 @@ namespace {
 
 constexpr int PC_KEYS[KEYS] = {72, 77, 75, 80, 29, 57, 44, 42, 56, 2, 45, 30};  // for each Key
 constexpr double GUN_HEIGHT = 48;
+constexpr double FIGHTS = 700;  // from here on
 constexpr int REPLAN = 6;  // pictures
 
 double units(Fix f) { return f / 65536.0; }
@@ -47,6 +48,7 @@ std::string FootRobot::words(const Goal& g) const {
 
 void FootRobot::next() {
     goal_++;
+    goalRoom_ = w_->roomNumber;
     since_ = 0;
     press_ = 0;
     pressed_ = 0;
@@ -85,7 +87,7 @@ void FootRobot::frame(World& w, Input& input) {
     }
     if (w.audioKey->on) return playKey();
     if (++since_ % 10 == 0) {
-        news = "at " + std::to_string((int)here().x) + "," + std::to_string((int)here().z) + " life " +
+        news = "at " + std::to_string(room_) + ":" + std::to_string((int)here().x) + "," + std::to_string((int)here().z) + " life " +
                std::to_string(me_->life / ONE) + " yaw " + std::to_string(me_->yaw) + " thing " + std::to_string(units((Fix)lastLife_));
         if (const Actor* a = pickEnemy(2000))
             news += " enemy " + std::to_string(a->type) + " at " + std::to_string(a->x / ONE) + "," +
@@ -98,10 +100,14 @@ bool FootRobot::pursue(const Goal& g) {
     if (!draw()) return false;
     // Whoever sees him is in the way.
     if (!g.hurry && g.what != Goal::Win)
-        if (const Actor* a = pickEnemy(isRobot(*me_) ? 0 : 700)) {
+        if (const Actor* a = pickEnemy(FIGHTS)) {
             fight(*a);
             return false;
         }
+    if (g.what != Goal::Go && w_->roomNumber != goalRoom_) {  // he was thrown out, or pushed
+        go(goalRoom_);
+        return false;
+    }
     switch (g.what) {
         case Goal::Go: return go(g.number);
         case Goal::Kill: return kill();
@@ -129,6 +135,8 @@ bool FootRobot::go(int room) {
                            c.kind == Colour::Chasm || c.kind == Colour::FilmDoor || c.kind == Colour::BeamBridgeDoor;
         if (!(room ? leads && c.room == room : c.kind == Colour::Truck)) continue;
         into |= 1u << i;
+        // It would shut as soon as he steps into its light.
+        if (c.kind == Colour::BlastDoor && c.trigger && !shootBeam(c.trigger)) return false;
         if (c.kind == Colour::Door && c.state == 5) locked = &c;
         if (c.kind == Colour::Lift && me_->standsOn == i && c.state != 2) press(USE);
     }
@@ -153,7 +161,8 @@ bool FootRobot::kill() {
     const Spot s = spot(*nearest);
     bool there = false;
     walk([&](Spot at, int) {
-        return apart(at, s) > 60 && w_->sees(fixed(at.x), fixed(at.z), nearest->x, nearest->z);
+        const double d = apart(at, s);
+        return d > 60 && d < FIGHTS - 50 && w_->sees(fixed(at.x), fixed(at.z), nearest->x, nearest->z);
     }, 0, there);
     if (there) turnTo(yawTo(s));
     return false;
@@ -231,8 +240,15 @@ bool FootRobot::switches() {
         if (o.kind == Object::TIME_TERMINAL) t = std::get_if<TimeTerminal>(&o.is);
     if (!t) return true;
     if (press_ > 2) press_ = 0;
+    // The first one is up on a gallery; from there he can jump down to the others, which has to be quick.
+    if (press_ == 0 && ride()) return false;
     const auto& s = t->spot[press_];
     bool there = false;
+    if (units(w_->height(s.x, s.z) - me_->y) > 25) {
+        press_ = 0;
+        toLift();
+        return false;
+    }
     walkNear(spot(s.x, s.z), units(s.radius) + 7, there);
     if (apart(here(), spot(s.x, s.z)) < units(s.radius) + 9.5) {
         press(USE);
@@ -240,6 +256,28 @@ bool FootRobot::switches() {
     }
     return false;
 }
+
+// The lift that only goes up and down in this room.
+int FootRobot::liftHere() const {
+    for (int i = 0; i < Room::COLOURS; i++) {
+        const Colour& c = w_->room().colours[(size_t)i];
+        if (c.kind == Colour::Lift && !c.room) return i;
+    }
+    return -1;
+}
+
+void FootRobot::toLift() {
+    const int lift = liftHere();
+    if (lift < 0) return;
+    const Colour& c = w_->room().colours[(size_t)lift];
+    const int to = units(c.height - me_->y) > 25 ? c.trigger : lift;  // call it down first
+    bool there = false;
+    walk([to](Spot, int colour) { return colour == to; }, 0, there);
+    if (there && me_->standsOn == lift) press(USE);
+}
+
+// Whether he is on a lift that moves.
+bool FootRobot::ride() const { return me_->standsOn == liftHere() && !w_->room().colours[(size_t)me_->standsOn].walkable; }
 
 bool FootRobot::slime() {
     if (w_->player.items & SLIME_COAT) return true;
@@ -291,6 +329,7 @@ bool FootRobot::walk(const FloorPath::Wanted& wanted, uint32_t into, bool& there
     there = false;
     if (into != into_) way_.clear();
     into_ = into;
+    if (clock_ < noWayUntil_) return false;
     if (way_.empty() || ++pathAge_ >= REPLAN) {
         bool found = false;
         for (double radius : {11.0, 9.0, 6.5, 3.0}) {
@@ -299,6 +338,7 @@ bool FootRobot::walk(const FloorPath::Wanted& wanted, uint32_t into, bool& there
         }
         pathAge_ = 0;
         if (!found) {
+            noWayUntil_ = clock_ + 10;  // looking everywhere takes long
             if (since_ % 100 == 99) news = "no way from " + std::to_string((int)here().x) + "," + std::to_string((int)here().z);
             return false;
         }
