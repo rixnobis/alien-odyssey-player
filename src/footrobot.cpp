@@ -97,7 +97,9 @@ void FootRobot::frame(World& w, Input& input) {
             news += " enemy " + std::to_string(a->type) + " at " + std::to_string(a->x / ONE) + "," +
                     std::to_string(a->z / ONE) + " life " + std::to_string(a->life / ONE);
     }
-    if (std::getenv("BELT") && room_ == 35) std::fprintf(stderr, "%d x %.1f z %.1f frame %d of %d colour %d run %d\n", clock_, here().x, here().z, w.files.frame[5], w.files.frames(5), w.colourAt(me_->x, me_->z), (int)in_->keys[42]);  // DEBUG
+    // The terminal that opens the cage is never left; the last fight follows at once.
+    if (w.level.name == Level::Armoury && w.roomNumber == Level::LAST_ROOM)
+        while (goal_ + 1 < goals_.size()) next();
     if (goal_ < goals_.size() && pursue(goals_[goal_])) next();
 }
 
