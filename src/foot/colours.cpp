@@ -129,8 +129,8 @@ void Lift::setHeight() {
     // One room shows its lift only in its second file; in the first it stays where it is, away from its start or not.
     if (part_ < 0) at = 0;
     const bool there = part_ >= 0 || colour.state == Returning || colour.state == Arrived;
-    const Fix way = table_ && there ? (Fix)((double)std::bit_cast<float>(world.program.at(table_, at)) * 65536)
-                                     : 0;
+    Fix way = 0;
+    if (table_ && there) way = (Fix)((double)std::bit_cast<float>(world.program.at(table_, at)) * 65536);
     if (colour.direction == 0) colour.height = add(colour.y, -way);
     if (colour.direction == 1) colour.height = add(colour.y, way);
 }
@@ -423,7 +423,8 @@ void BlastDoor::change(int state, int frame, bool open) {
 
 void BlastDoor::run() {
     if (!awake()) return;
-    if (state_ == StandsOpen && beam_ && (beam_->kind != Colour::Beam || beam_->stoodOn)) change(Shutting, SHUTS, false);
+    if (state_ == StandsOpen && beam_ && (beam_->kind != Colour::Beam || beam_->stoodOn))
+        change(Shutting, SHUTS, false);
     if (state_ == Shutting) {
         if (frame_ == IS_SHUT) {
             state_ = Shut;
