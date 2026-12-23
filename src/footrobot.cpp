@@ -102,12 +102,14 @@ void FootRobot::frame(World& w, Input& input) {
     // The terminal that opens the cage is never left; the last fight follows at once.
     if (w.level.name == Level::Armoury && w.roomNumber == Level::LAST_ROOM)
         while (goal_ + 1 < goals_.size()) next();
+    dodge_ = dodge();
     if (goal_ < goals_.size() && pursue(goals_[goal_])) next();
 }
 
 bool FootRobot::pursue(const Goal& g) {
     if (!draw()) return false;
-    // Whoever sees him is in the way.
+    // Whoever sees him is in the way, unless he is nearly dead and something here heals.
+    if (!g.hurry && g.what != Goal::Win && me_->life < fix(20) && healHere()) return false;
     if (!g.hurry && g.what != Goal::Win)
         if (const Actor* a = pickEnemy(FIGHTS)) {
             fight(*a);
@@ -455,6 +457,7 @@ void FootRobot::follow() {
     if (pressWouldHit()) return;
     while (way_.size() > 1 && apart(here(), way_[0]) < 6) way_.erase(way_.begin());
     if (way_.empty()) return;
+    if (deadlyNear(100) && !floor_.low(here())) return balance();  // a step that has begun goes on
     size_t to = 0;
     const double far = deadlyNear(30) ? 40 : 200;
     while (to + 1 < way_.size() && apart(here(), way_[to + 1]) < far && (far < 50 || floor_.straight(here(), way_[to + 1]))) to++;
@@ -466,7 +469,34 @@ void FootRobot::follow() {
     if (low) press(CROUCH);
     const double safe = safeAhead();
     if (o < (safe < 45 ? 0x900 : 0x2800)) press(FORWARD);
-    if (o < 0x1800 && apart(here(), s) > 40 && !low && !deadlyNear(100)) press(RUN);
+    if (o < 0x1800 && apart(here(), s) > 40 && !low && !deadlyNear(220)) press(RUN);  // running goes on for long
+}
+
+// Close to a place that kills: he only turns by whole steps, so he faces the way ahead as well as they allow, and steps
+// to the side until walking straight on keeps him safe.
+void FootRobot::balance() {
+    constexpr int STEP = 0x800;  // of a turn
+    constexpr double AHEAD = 45, SIDE = 4;
+    size_t to = 0;
+    while (to + 1 < way_.size() && apart(here(), way_[to + 1]) < AHEAD) to++;
+    const Angle want = (Angle)((yawTo(way_[to]) + STEP / 2) & ~(STEP - 1));
+    if (off(want) != 0) return turnTo(want, 0);
+    const double go = std::min(apart(here(), way_[to]), AHEAD);
+    if (safeRay(want, 0) >= go) return press(FORWARD);
+    const double left = safeRay(want, -SIDE), right = safeRay(want, SIDE);
+    if (std::max(left, right) <= safeRay(want, 0)) return press(FORWARD);  // nothing better: slowly on
+    press(SIDESTEP);
+    press(left > right ? LEFT : RIGHT);
+}
+
+// How far straight on along `yaw`, from a place so far to his right (or left, below 0), nothing kills.
+double FootRobot::safeRay(Angle yaw, double side) const {
+    constexpr double FAR = 100;
+    const double dx = units(sine(yaw)), dz = -units(cosine(yaw));
+    const double x = here().x - dz * side, z = here().z + dx * side;
+    for (double d = 0; d < FAR; d += 2)
+        if (w_->floorAt(fixed(x + dx * d), fixed(z + dz * d)).kind == Colour::DeadlyColour) return d;
+    return FAR;
 }
 
 bool FootRobot::deadlyNear(double distance) const {
@@ -546,8 +576,39 @@ int64_t FootRobot::livesLeft() const {
     return sum;
 }
 
+// Where the shots are that come for him: the side to roll to, or 0. A shot takes no turns.
+int FootRobot::dodge() {
+    constexpr double WIDE = 34;  // so near it hits him
+    int side = 0;
+    std::vector<Flying> now;
+    for (const auto& a : w_->actors()) {
+        if (!a || a->type != Actor::SHOT) continue;
+        const Spot s = spot(*a);
+        now.push_back({a.get(), s});
+        const auto was = std::ranges::find(shots_, a.get(), &Flying::shot);
+        if (was == shots_.end()) continue;
+        const double vx = s.x - was->at.x, vz = s.z - was->at.z, speed = std::hypot(vx, vz);
+        if (speed < 5) continue;
+        const double dx = here().x - s.x, dz = here().z - s.z, along = (dx * vx + dz * vz) / speed;
+        const double across = (dx * vz - dz * vx) / speed;  // over 0: he is to the left of its way, as it flies
+        if (along < speed * 2 || along > speed * 14 || std::abs(across) > WIDE) continue;
+        side = across > 0 ? 1 : -1;
+        // Its left is his right when they face each other.
+        const double facing = units(sine(me_->yaw)) * vx - units(cosine(me_->yaw)) * vz;
+        if (facing > 0) side = -side;
+    }
+    shots_ = std::move(now);
+    return side;
+}
+
 void FootRobot::fight(const Actor& a) {
     if (!draw()) return;
+    if (std::getenv("DODGE") && dodge_ && apart(here(), spot(a)) > 120 && !deadlyNear(120)) {
+        press(SIDESTEP);
+        press(RUN);
+        press(dodge_ > 0 ? RIGHT : LEFT);
+        return;
+    }
     // A wall can be between them that only stops shots: then he goes on and tries it later from somewhere else.
     if (const int64_t left = livesLeft(); &a != enemy_ || left != enemyLife_) {
         enemy_ = &a;
