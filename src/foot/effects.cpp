@@ -12,7 +12,7 @@ class Effect : public Actor {
     Effect(World& w, Models kind, int animation) : Actor(w, EFFECT, 0), body_(w.models.take(kind)) {
         body_->start(animation);
         body_->step();
-        w.models.show(*body_);
+        w.models.showEffect(*body_);
     }
     ~Effect() override { world.models.release(body_); }
     void run() override {
