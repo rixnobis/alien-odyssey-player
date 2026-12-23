@@ -69,6 +69,36 @@ void Host::placeMouse(float x, float y) {
     now_.moved = true;
 }
 
+// The number of a key on the PC's first keyboards, which the game's settings and saved games use; 0 when it had no such
+// key. The right one of two keys counts as the left one, and the arrows as those of the number block.
+static size_t pcKey(SDL_Scancode k) {
+    static constexpr SDL_Scancode KEYS[] = {
+        SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_ESCAPE, SDL_SCANCODE_1, SDL_SCANCODE_2, SDL_SCANCODE_3, SDL_SCANCODE_4,
+        SDL_SCANCODE_5, SDL_SCANCODE_6, SDL_SCANCODE_7, SDL_SCANCODE_8, SDL_SCANCODE_9, SDL_SCANCODE_0,
+        SDL_SCANCODE_MINUS, SDL_SCANCODE_EQUALS, SDL_SCANCODE_BACKSPACE, SDL_SCANCODE_TAB, SDL_SCANCODE_Q,
+        SDL_SCANCODE_W, SDL_SCANCODE_E, SDL_SCANCODE_R, SDL_SCANCODE_T, SDL_SCANCODE_Y, SDL_SCANCODE_U, SDL_SCANCODE_I,
+        SDL_SCANCODE_O, SDL_SCANCODE_P, SDL_SCANCODE_LEFTBRACKET, SDL_SCANCODE_RIGHTBRACKET, SDL_SCANCODE_RETURN,
+        SDL_SCANCODE_LCTRL, SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_D, SDL_SCANCODE_F, SDL_SCANCODE_G,
+        SDL_SCANCODE_H, SDL_SCANCODE_J, SDL_SCANCODE_K, SDL_SCANCODE_L, SDL_SCANCODE_SEMICOLON,
+        SDL_SCANCODE_APOSTROPHE, SDL_SCANCODE_GRAVE, SDL_SCANCODE_LSHIFT, SDL_SCANCODE_BACKSLASH, SDL_SCANCODE_Z,
+        SDL_SCANCODE_X, SDL_SCANCODE_C, SDL_SCANCODE_V, SDL_SCANCODE_B, SDL_SCANCODE_N, SDL_SCANCODE_M,
+        SDL_SCANCODE_COMMA, SDL_SCANCODE_PERIOD, SDL_SCANCODE_SLASH, SDL_SCANCODE_RSHIFT, SDL_SCANCODE_KP_MULTIPLY,
+        SDL_SCANCODE_LALT, SDL_SCANCODE_SPACE};
+    for (size_t i = 1; i < std::size(KEYS); i++)
+        if (KEYS[i] == k) return i;
+    switch (k) {
+        case SDL_SCANCODE_UP: case SDL_SCANCODE_KP_8: return 72;
+        case SDL_SCANCODE_DOWN: case SDL_SCANCODE_KP_2: return 80;
+        case SDL_SCANCODE_LEFT: case SDL_SCANCODE_KP_4: return 75;
+        case SDL_SCANCODE_RIGHT: case SDL_SCANCODE_KP_6: return 77;
+        case SDL_SCANCODE_RCTRL: return 29;
+        case SDL_SCANCODE_RALT: return 56;
+        case SDL_SCANCODE_KP_ENTER: return 28;
+        case SDL_SCANCODE_DELETE: return 83;
+        default: return 0;
+    }
+}
+
 void Host::pump() {
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
@@ -109,6 +139,7 @@ void Host::pump() {
                         pauseKey_ = !pauseKey_;
                         break;
                 }
+                latched_.keys.set(pcKey(e.key.scancode));
                 if (e.key.scancode == SDL_SCANCODE_LCTRL || e.key.key == SDLK_SPACE) latched_.fire = true;
                 if (e.key.scancode == SDL_SCANCODE_LSHIFT) latched_.shield = true;
                 if (e.key.scancode == SDL_SCANCODE_LEFT) latched_.across = -1;
@@ -125,6 +156,8 @@ Input Host::input() {
     Input i = now_;
     if (win_ && !robot_) {
         const bool* keys = SDL_GetKeyboardState(nullptr);
+        for (int k = 0; k < SDL_SCANCODE_COUNT; k++)
+            if (keys[k]) i.keys.set(pcKey((SDL_Scancode)k));
         i.fire |= keys[SDL_SCANCODE_LCTRL] || keys[SDL_SCANCODE_SPACE];
         i.shield |= keys[SDL_SCANCODE_LSHIFT];
         i.bankLeft = keys[SDL_SCANCODE_A] || keys[SDL_SCANCODE_N];
@@ -132,6 +165,8 @@ Input Host::input() {
         i.across = keys[SDL_SCANCODE_RIGHT] - keys[SDL_SCANCODE_LEFT];
         i.along = keys[SDL_SCANCODE_DOWN] - keys[SDL_SCANCODE_UP];
     }
+    i.keys |= latched_.keys;
+    i.keys.reset(0);
     i.fire |= latched_.fire;
     i.shield |= latched_.shield;
     i.escape |= latched_.escape;

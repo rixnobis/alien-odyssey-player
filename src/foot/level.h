@@ -12,6 +12,8 @@
 
 namespace foot {
 
+class Actor;
+
 // What the cells of a room's floor map are. A cell only has the number of its colour, 0 to 31.
 struct Colour {
     enum Kind : uint8_t {
@@ -39,6 +41,10 @@ struct Colour {
     Fix y = 0;     // of a beam, or where a lift starts from
     Fix life = 0;
     int direction = 0;  // of a lift: 0 the way up its table, 1 down
+
+    // Not in the script
+    int touched = 0;                 // of a door: when somebody last stood on its sensor, by World::clock
+    Actor* standing = nullptr;  // of a beam: who is in it
 };
 
 struct WayPoint {

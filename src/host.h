@@ -4,6 +4,7 @@
 #include <SDL3/SDL.h>
 
 #include <array>
+#include <bitset>
 #include <functional>
 #include <string>
 
@@ -20,6 +21,7 @@ struct Input {
     int across = 0, along = 0;  // the arrow keys: -1, 0 or 1
     bool bankLeft = false, bankRight = false;
     bool escape = false, enter = false;
+    std::bitset<128> keys;  // the ones that are down, by the numbers a PC keyboard has for them
 };
 
 // Plays the game instead of a person: fills in the input for the next picture.
