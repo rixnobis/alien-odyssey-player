@@ -147,8 +147,10 @@ class World {
     // `n` as in the original's calls: under 13 the surface decides which one it is, from 0x88 on it is a line that is
     // spoken, with its subtitle. `at`: what it comes from, or null for the middle.
     void sound(int n, const Node* at = nullptr, int surface = 0, Sound* handle = nullptr, bool loop = false);
+    void soundAt(int n, const Vector& place, int surface = 0, Sound* handle = nullptr, bool loop = false);
     void stopSound(Sound& handle);
     void sayOnce(int flag, int n);  // a line that is spoken only the first time
+    bool speaking() const;  // a line is on
     void sayGotcha();               // sometimes, when an enemy dies
     enum Tune { FilmTune = 0, CommbunkTune = 1, CountdownTune = 2, ArmouryFilmTune = 3, ArmouryTune = 4 };
     void playTune(int number);
@@ -190,6 +192,8 @@ class World {
     bool toPrison = false;  // the cage was opened: the last fight
     bool terminal = false;  // the player uses a terminal: a screen of its own
     bool truck = false;     // the last ride of the first level
+    bool mildFilms = false;  // a few deaths have another film, which shows less; a cheat switches it
+    int lastRefusal = -1;    // the place among the actors of the locked door the player was last sent away from
 
     void begin();  // after the level was read
 
