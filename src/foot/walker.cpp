@@ -51,6 +51,7 @@ Walker::Walker(World& w, const Kind& k, Fighter& r, const char* prize)
     if (life <= 0) {
         flags |= DEAD;
         posture = k.lies;
+        wish = k.down;
         animation = (uint8_t)r.animation;
         from = r.frame;
     }

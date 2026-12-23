@@ -111,7 +111,7 @@ void Menu::select(int row) {
 
 void Menu::open(int page, int row) {
     page_ = page;
-    pages_[(size_t)page].selected = row;
+    if (row != KEEP) pages_[(size_t)page].selected = row;
     draw();
 }
 
@@ -161,18 +161,18 @@ bool Menu::choose(Choice& result) {
         case Leave:
             result = Choice::Exit;
             if (row == 0) return true;
-            open(Main, 3);
+            open(Main);
             break;
         case Configuration:
-            if (row == 0) open(Languages, edit_.language);
+            if (row == 0) open(Languages);
             if (row == 2) open(Sounds);
-            if (row == 3) open(Subtitle, !edit_.subtitles);
+            if (row == 3) open(Subtitle);
             if (row == 4) open(Main);
             break;
         case Subtitle:
             if (row < 2) edit_.subtitles = row == 0;
             save_();
-            if (row < 2) open(Configuration, 2);
+            if (row < 2) open(Configuration);
             else open(Main);
             break;
         case Languages:
@@ -186,7 +186,7 @@ bool Menu::choose(Choice& result) {
                 save_();
                 say(row ? HARD_WORDS : EASY_WORDS);
             }
-            open(Main, row < 2 ? 2 : 1);
+            open(Main);
             break;
         case Load:
             // A row is chosen by what it says, so a game called like an empty row cannot be loaded.
@@ -195,7 +195,7 @@ bool Menu::choose(Choice& result) {
                 loadPath = savedGame(row);
                 return true;
             }
-            if (row == SAVED_GAMES) open(Main, 3);
+            if (row == SAVED_GAMES) open(Main);
             break;
         case Sounds:
             if (row < 3) {
@@ -203,7 +203,7 @@ bool Menu::choose(Choice& result) {
                 save_();
                 draw();
             } else {
-                open(Configuration, 1);
+                open(Configuration);
             }
             break;
     }

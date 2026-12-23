@@ -53,7 +53,7 @@ class StaffWorker : public ArmGunner {
   public:
     static constexpr Kind KIND{
         .type = STAFF_WORKER, .model = Models::StaffWorker, .next = 0xbcb50, .animations = 0xbcc7b, .postures = 13,
-        .stands = 0x10, .lies = 0xc, .settled = bits({0, 1, 2, 7, 8, 0xc}), .step = 0x5b0, .bend = 0x5b0,
+        .stands = 0x10, .lies = 0xc, .down = 14, .settled = bits({0, 1, 2, 7, 8, 0xc}), .step = 0x5b0, .bend = 0x5b0,
         .circle = TURN, .facing = TURN_HALF, .oneWay = false, .turnLeft = 0x15, .radius = fix(12), .close = 0x56a3d7,
         .arrive = 0x362666, .depart = 0x362666, .punch = 3, .harm = fix(2.5), .fromFront = {10, 15},
         .fromBack = {11, 16}, .fromLeft = {12, 17}, .fromRight = {13, 18}, .space = fix(100), .brag = First,
@@ -98,7 +98,8 @@ class Escort : public ArmGunner {
 class Lizard : public Walker {
     static constexpr Kind KIND{
         .type = LIZARD, .model = Models::Lizard, .next = 0xbcd88, .animations = 0xbce64, .postures = 10, .stands = 0x20,
-        .lies = 9, .settled = bits({0, 1, 2, 3, 4, 5, 8, 9}), .step = 0xaaa, .bend = 0xaaa, .circle = TURN,
+        .lies = 9, .down = 14, .settled = bits({0, 1, 2, 3, 4, 5, 8, 9}), .step = 0xaaa, .bend = 0xaaa,
+        .circle = TURN,
         .facing = 0x8007, .oneWay = false, .turnLeft = 0x13, .radius = fix(6), .close = fix(48), .arrive = fix(24),
         .depart = fix(24), .punch = 3, .harm = fix(2.5), .fromFront = {}, .fromBack = {}, .fromLeft = {},
         .fromRight = {}, .space = 0, .brag = Last, .stepSound = 0, .prizes = {}};
@@ -343,7 +344,8 @@ class Gunman : public Walker {
 class Soldier : public Gunman {
     static constexpr Kind KIND{
         .type = SOLDIER, .model = Models::Soldier, .next = 0xbd040, .animations = 0xbd1b1, .postures = 9,
-        .stands = 0x10, .lies = 8, .settled = bits({0, 1, 2, 3, 4, 8}), .step = 0x5b0, .bend = 0x71c, .circle = TURN,
+        .stands = 0x10, .lies = 8, .down = 14, .settled = bits({0, 1, 2, 3, 4, 8}), .step = 0x5b0, .bend = 0x71c,
+        .circle = TURN,
         .facing = TURN_HALF, .oneWay = false, .turnLeft = 0x13, .radius = fix(12), .close = 0x5523d7,
         .arrive = 0x2f4ccc, .depart = 0x362666, .punch = 3, .harm = fix(5), .fromFront = {11, 16},
         .fromBack = {10, 15}, .fromLeft = {13, 18}, .fromRight = {12, 17}, .space = fix(100), .brag = First,
@@ -386,7 +388,7 @@ class Soldier : public Gunman {
 class Centurian : public Gunman {
     static constexpr Kind KIND{
         .type = CENTURIAN, .model = Models::Centurian, .next = 0xbd398, .animations = 0xbd57c, .postures = 11,
-        .stands = 0x10, .lies = 0xa, .settled = bits({0, 1, 2, 3, 4, 0xa}), .step = 0x888, .bend = 0x888,
+        .stands = 0x10, .lies = 0xa, .down = 14, .settled = bits({0, 1, 2, 3, 4, 0xa}), .step = 0x888, .bend = 0x888,
         .circle = TURN, .facing = TURN_HALF, .oneWay = true, .turnLeft = 0x13, .radius = fix(15), .close = 0x5523d7,
         .arrive = 0x2f4ccc, .depart = 0x2f4ccc, .punch = 3, .harm = fix(5), .fromFront = {11, 16},
         .fromBack = {10, 15}, .fromLeft = {12, 17}, .fromRight = {13, 18}, .space = fix(100), .brag = Last,
@@ -414,7 +416,8 @@ class Centurian : public Gunman {
 class BaseLeader : public Walker {
     static constexpr Kind KIND{
         .type = BASE_LEADER, .model = Models::BaseLeader, .next = 0xbd79c, .animations = 0xbd834, .postures = 8,
-        .stands = 7, .lies = 7, .settled = bits({0, 1, 2, 3, 7}), .step = 0x71c, .bend = 0x71c, .circle = SHORT_TURN,
+        .stands = 7, .lies = 7, .down = 10, .settled = bits({0, 1, 2, 3, 7}), .step = 0x71c, .bend = 0x71c,
+        .circle = SHORT_TURN,
         .facing = TURN_HALF, .oneWay = true, .turnLeft = 0xb, .radius = fix(20), .close = 0x5523d7,
         .arrive = 0x2f4ccc, .depart = 0x2f4ccc, .punch = 4, .harm = 0, .fromFront = {}, .fromBack = {}, .fromLeft = {},
         .fromRight = {}, .space = 0, .brag = First, .stepSound = 0xa,
@@ -499,7 +502,8 @@ class BaseLeader : public Walker {
 class DakMaster : public Walker {
     static constexpr Kind KIND{
         .type = DAK_MASTER, .model = Models::DakMaster, .next = 0xbdb38, .animations = 0xbdbf8, .postures = 12,
-        .stands = 2, .lies = 0xb, .settled = bits({0, 1, 2, 0xb}), .step = 0x888, .bend = 0x888, .circle = TURN,
+        .stands = 2, .lies = 0xb, .down = 8, .settled = bits({0, 1, 2, 0xb}), .step = 0x888, .bend = 0x888,
+        .circle = TURN,
         .facing = TURN_HALF, .oneWay = false, .turnLeft = 9, .radius = fix(18), .close = 0x76a3d7, .arrive = 0x4a2666,
         .depart = 0x4a2666, .punch = 0, .harm = 0, .fromFront = {8, 7}, .fromBack = {8, 7}, .fromLeft = {8, 7},
         .fromRight = {8, 7}, .space = fix(40), .brag = Never, .stepSound = 8, .prizes = {}};
