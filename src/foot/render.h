@@ -31,6 +31,9 @@ class Renderer {
         Fix x, y, z, w;
     };
     static Seen project(const Camera& camera, const Vector& p);
+
+  private:
+    Matrix toMesh_;  // of the last mesh; one that is squashed flat gets it too, as in the original
 };
 
 }  // namespace foot
