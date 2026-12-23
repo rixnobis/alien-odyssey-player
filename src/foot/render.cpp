@@ -565,7 +565,6 @@ namespace {
 class Scene {
   public:
     Scene(const ModelStore& models, const Camera& camera, const Light& light, const Target& target, Matrix& toMesh);
-    void draw(const Instance& i, const Matrix& toCamera, const Matrix4& toScreen);
     void drawAll(const ModelStore& models);
 
   private:
@@ -585,6 +584,8 @@ class Scene {
     std::vector<Point> points_;
     std::vector<bool> used_;
 
+    // `material` and `style` are what a node has that does not say otherwise.
+    void draw(const Instance& i, const Matrix& toCamera, const Matrix4& toScreen, const Material& material, int style);
     void drawMesh(const Mesh& m, const Material& byDefault, int style, const Matrix& toCamera, const Matrix4& toScreen,
                   Seen seen);
     void drawGroup(const Mesh& m, const Mesh::Group& g, const Material& byDefault, const Matrix4& toScreen, bool whole);
@@ -617,22 +618,24 @@ Scene::Scene(const ModelStore& models, const Camera& camera, const Light& light,
 }
 
 void Scene::drawAll(const ModelStore& models) {
-    for (const Instance* i : models.shown()) draw(*i, toCamera_, toScreen_);
+    for (const Instance* i : models.shown()) draw(*i, toCamera_, toScreen_, defaultMaterial(), 0);
 }
 
-void Scene::draw(const Instance& i, const Matrix& toCamera, const Matrix4& toScreen) {
+void Scene::draw(const Instance& i, const Matrix& toCamera, const Matrix4& toScreen, const Material& material,
+                 int style) {
+    const Material& ofRoot = i.root.material ? *i.root.material : material;
+    if (i.root.style) style = i.root.style;
     const Matrix rootCamera = i.root.matrix * toCamera;
     const Matrix4 rootScreen = i.root.matrix * toScreen;
-    for (const Instance* c : i.carried) draw(*c, rootCamera, rootScreen);
+    for (const Instance* c : i.carried) draw(*c, rootCamera, rootScreen, ofRoot, style);
     for (size_t k : i.order) {
         const Node& n = i.parts[k];
         if (!n.shown || !n.mesh || n.mesh->groups.empty()) continue;
         const Matrix4 screen = n.matrix * rootScreen;
         const Seen seen = lookAt(n.mesh->low, n.mesh->high, screen);
         if (seen == Seen::Not) continue;
-        const Material* material = n.material ? n.material : i.root.material;
-        drawMesh(*n.mesh, material ? *material : defaultMaterial(), n.style ? n.style : i.root.style,
-                 n.matrix * rootCamera, screen, seen);
+        drawMesh(*n.mesh, n.material ? *n.material : ofRoot, n.style ? n.style : style, n.matrix * rootCamera, screen,
+                 seen);
     }
 }
 
