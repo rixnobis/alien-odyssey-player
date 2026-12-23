@@ -110,8 +110,11 @@ bool FootRobot::pursue(const Goal& g) {
     // Whoever sees him is in the way.
     if (!g.hurry && g.what != Goal::Win)
         if (const Actor* a = pickEnemy(FIGHTS)) {
-            fight(*a);
-            return false;
+            // A floating robot hovers and is hard to pin down; for a Go goal walk past it instead of stopping to shoot.
+            if (!(g.what == Goal::Go && isRobot(*a) && w_->unhurt)) {
+                fight(*a);
+                return false;
+            }
         }
     if (!g.hurry && g.what != Goal::Win && (shootGuns() || healHere())) return false;
     if (g.what != Goal::Go && g.what != Goal::Heal && w_->roomNumber != goalRoom_) {  // he was thrown out, or pushed
