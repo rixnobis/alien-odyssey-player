@@ -252,11 +252,12 @@ void World::draw() {
         const Room::View& v = room().views[view][room().variant ? 1 : 0];
         if (view != viewDrawn_) {
             viewDrawn_ = view;
+            camera = files.cameras[(size_t)view];
             files.setView(view);
             setBackground(v.volume, v.pan);
         }
         files.draw(c, depth_);
-        renderer.draw(models, files.cameras[(size_t)view], {(Angle)v.lightX, (Angle)v.lightY, v.light}, c, depth_);
+        renderer.draw(models, camera, {(Angle)v.lightX, (Angle)v.lightY, v.light}, c, depth_);
     }
     panel->draw(c);
     drawSubtitle(c);
