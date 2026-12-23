@@ -100,7 +100,12 @@ void OplSynth::render(int16_t* stereo, int n) {
     for (int i = 0; i < n; i++) {
         int16_t frame[2];
         OPL3_GenerateResampled(&chip_, frame);
-        for (int side = 0; side < 2; side++, stereo++) *stereo = int16_t(std::clamp(*stereo + frame[side] * LOUDER, -32768, 32767));
+        for (int side = 0; side < 2; side++, stereo++) {
+            // Many of the chip's waves are only above zero. A sound card has a capacitor behind it that takes the middle away.
+            const float in = float(frame[side] * LOUDER);
+            level_[side] += (in - level_[side]) * 0.001f;
+            *stereo = int16_t(std::clamp(*stereo + int(in - level_[side]), -32768, 32767));
+        }
     }
 }
 
