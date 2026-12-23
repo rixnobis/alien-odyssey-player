@@ -435,7 +435,7 @@ class BaseLeader : public Walker {
     }
 
   private:
-    // His gun goes off once more while he falls dead.
+    // His gun goes off once more while he falls dead. In the original that hangs on a number that was never set, so not always.
     void begins() override { aims_ = life <= 0 || inSight((Angle)record.sight * 2); }
 
     void atPlayer() override {
