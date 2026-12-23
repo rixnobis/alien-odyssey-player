@@ -25,12 +25,14 @@
     <ClInclude Include="..\..\src\forest.h" />
     <ClInclude Include="..\..\src\host.h" />
     <ClInclude Include="..\..\src\music.h" />
+    <ClInclude Include="..\..\src\opl.h" />
     <ClInclude Include="..\..\src\picture.h" />
     <ClInclude Include="..\..\src\program.h" />
     <ClInclude Include="..\..\src\robot.h" />
     <ClInclude Include="..\..\src\script.h" />
     <ClInclude Include="..\..\src\stage.h" />
     <ClInclude Include="..\..\src\story.h" />
+    <ClInclude Include="..\..\src\xmi.h" />
     <ClInclude Include="..\..\third_party\Nuked-OPL3\opl3.h" />
     <ClInclude Include="..\..\third_party\SDL_build_config.h" />
   </ItemGroup>
@@ -42,6 +44,7 @@
     <ClCompile Include="..\..\src\host.cpp" />
     <ClCompile Include="..\..\src\main.cpp" />
     <ClCompile Include="..\..\src\music.cpp" />
+    <ClCompile Include="..\..\src\opl.cpp" />
     <ClCompile Include="..\..\src\picture.cpp" />
     <ClCompile Include="..\..\src\program.cpp" />
     <ClCompile Include="..\..\src\robot.cpp" />
@@ -49,6 +52,7 @@
     <ClCompile Include="..\..\src\soundfont.cpp" />
     <ClCompile Include="..\..\src\stage.cpp" />
     <ClCompile Include="..\..\src\story.cpp" />
+    <ClCompile Include="..\..\src\xmi.cpp" />
     <ClCompile Include="..\..\third_party\Nuked-OPL3\opl3.c" />
   </ItemGroup>
   <ItemGroup>

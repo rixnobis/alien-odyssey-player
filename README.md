@@ -1,0 +1,80 @@
+# Alien Odyssey player
+
+An open-source player for *Alien Odyssey* (Argonaut Software / Philips Interactive Media, 1995), the DOS CD-ROM game.
+It reads the files of your own copy and runs them on a modern machine: no DOS, no emulator. The rules are read out of
+the original programs.
+
+No game files are included, and none will be. You need the CD.
+
+## What works
+
+The game has seven parts. So far:
+
+| Part | |
+| --- | --- |
+| Logos and opening film | yes, but for the title of the 3D library |
+| Forest: the chase on hover bikes | yes |
+| First village | yes |
+| Comms bunker, on foot | not yet |
+| Second village | yes |
+| Mine | not yet |
+| Armoury, on foot | not yet |
+| Menu, credits, saved games | not yet |
+
+The forest was compared with the original program, given the same input and the same random numbers: nine rides on both
+difficulties, with every picture and every sound the same.
+
+Text and subtitles come in the six languages of the disc: English, Dutch, German, French, Spanish and Italian.
+
+## Download
+
+Windows and Linux (x86-64) builds are on the
+[Releases page](https://github.com/rixnobis/alien-odyssey-player/releases). There is nothing to install.
+
+## Getting the game files
+
+Start the player and show it the disc once: an image (`.iso`, or `.cue` with its `.bin`), or a folder with the contents
+of the disc. *Play the game* then starts from the beginning. `--help` lists what can be started from the command line.
+
+## Playing
+
+| Input | Action |
+| --- | --- |
+| Mouse, or arrow keys | aim |
+| Left button, Space or Ctrl | fire; also skips a film |
+| Right button, or left Shift | shield |
+| Esc | leave |
+| P | pause |
+| S, M | sound, music on and off |
+| F11, Alt+Enter | full screen |
+
+In the forest you follow a friend: do not shoot him. The enemy's grenades can be shot in flight, and the shield stops
+them. A gun that is too hot fires more slowly. The screens on the bike show how the friend is doing (left), your shield,
+damage and heat (middle), and the way to the village (right).
+
+The *Sound* menu picks what the music plays on: the FM chip of a Sound Blaster with the game's own instruments, or any
+SoundFont (`.sf2`) you have. The *System* menu has the original's 4:3 picture or square pixels, the game in a window of
+its own, and a debug window.
+
+## Building
+
+Clone with the submodules: `git clone --recursive https://github.com/rixnobis/alien-odyssey-player`
+
+**Linux**: a C++23 compiler, `make`, `pkg-config` and SDL 3.
+```
+make
+```
+If your distribution has no SDL 3 package, build the bundled copy first:
+```
+make sdl
+make
+```
+
+**Windows**: open `vsprojects/alien-odyssey.slnx` in Visual Studio 2026 and build.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). SDL, Dear ImGui, [Nuked-OPL3](https://github.com/nukeykt/Nuked-OPL3) and
+[TinySoundFont](https://github.com/schellingb/TinySoundFont) are submodules with their own licences. Nuked-OPL3, which
+makes the Sound Blaster's music, is LGPL 2.1.
+*Alien Odyssey* belongs to its owners; this project is not connected to them.

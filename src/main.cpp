@@ -38,6 +38,7 @@ void usage(const char* self) {
                  "options\n"
                  "  --expert             the harder of the two settings\n"
                  "  --language <0-5>     English, Dutch, German, French, Spanish, Italian\n"
+                 "  --soundfont <file>   music on a SoundFont (.sf2) instead of the Sound Blaster\n"
                  "  --no-intro           start with the chase itself\n"
                  "  --seed <number>      of the game's random numbers\n"
                  "  --auto               no window: the player plays by itself\n"
@@ -91,6 +92,7 @@ bool selfTest() {
 
 struct Saved : Settings {
     std::vector<std::string> folders;
+    std::string soundFont, lastFont;  // the one in use, and the one to offer
     int sound = 100, music = 100;
     bool squarePixels = false;
 
@@ -99,6 +101,8 @@ struct Saved : Settings {
         for (std::string key, value; in >> key && std::getline(in >> std::ws, value);) {
             int n = std::atoi(value.c_str());
             if (key == "folder") folders.push_back(value);
+            if (key == "soundfont") soundFont = lastFont = value;
+            if (key == "soundfont-offer") lastFont = value;
             if (key == "sound") sound = std::clamp(n, 0, 100);
             if (key == "music") music = std::clamp(n, 0, 100);
             if (key == "square-pixels") squarePixels = n != 0;
@@ -111,6 +115,8 @@ struct Saved : Settings {
     void save(const std::string& path) const {
         std::ofstream out(path);
         for (const std::string& f : folders) out << "folder " << f << "\n";
+        if (!lastFont.empty()) out << "soundfont-offer " << lastFont << "\n";
+        if (!soundFont.empty()) out << "soundfont " << soundFont << "\n";
         out << "sound " << sound << "\nmusic " << music << "\nsquare-pixels " << squarePixels << "\nlanguage "
             << language << "\nexpert " << hard << "\nsubtitles " << subtitles << "\n";
     }
@@ -138,6 +144,18 @@ class Player {
         host.musicVolume = settings.music;
         host.squarePixels = settings.squarePixels;
         host.applyVolumes();
+        useFont(settings.soundFont);
+    }
+
+    // An empty path is the Sound Blaster. False when the file is not a SoundFont; then it is the Sound Blaster, too.
+    bool useFont(const std::string& path) {
+        std::unique_ptr<MusicSynth> synth = path.empty() ? nullptr : makeFontSynth(path);
+        const bool font = synth != nullptr;
+        if (!font) synth = makeFmSynth(data);
+        settings.soundFont = font ? path : "";
+        auto held = audio.lock();
+        audio.music().setSynth(std::move(synth), !font);
+        return font || path.empty();
     }
 
     bool window() {
@@ -206,6 +224,7 @@ class Player {
                     job_ = nullptr;
                     message_.clear();
                     host.reset();
+                    useFont(settings.soundFont);
                     host.scr = {};
                     job();
                     host.reset();
@@ -226,7 +245,13 @@ class Player {
     std::function<void()> job_;
     char folder_[1024] = "", video_[64] = "FOREST/VIDEO/FA01.BRP";
     std::mutex pickedLock_;
-    std::string picked_;
+    std::string picked_, pickedFont_;
+
+    static void SDLCALL onFont(void* self, const char* const* files, int) {
+        auto* p = (Player*)self;
+        std::lock_guard g(p->pickedLock_);
+        if (files && files[0]) p->pickedFont_ = files[0];
+    }
 
     static void SDLCALL onPicked(void* self, const char* const* files, int) {
         auto* p = (Player*)self;
@@ -242,15 +267,37 @@ class Player {
             host.applyVolumes();
             save();
         }
+        ImGui::SeparatorText("Music from the next tune on");
+        auto name = [](const std::string& path) { return path.substr(path.find_last_of("/\\") + 1); };
+        if (ImGui::MenuItem("Sound Blaster", nullptr, settings.soundFont.empty())) chooseFont("");
+        if (!settings.lastFont.empty() &&
+            ImGui::MenuItem(name(settings.lastFont).c_str(), nullptr, !settings.soundFont.empty()))
+            chooseFont(settings.lastFont);
+        if (ImGui::MenuItem("A SoundFont...")) {
+            static constexpr SDL_DialogFileFilter kinds[] = {{"SoundFont", "sf2"}};
+            SDL_ShowOpenFileDialog(onFont, this, nullptr, kinds, 1, nullptr, false);
+        }
         ImGui::EndMenu();
     }
 
+    void chooseFont(const std::string& path) {
+        if (useFont(path)) {
+            if (!path.empty()) settings.lastFont = path;
+        } else {
+            std::string text = "This is not a SoundFont the player can use:\n" + path;
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Alien Odyssey", text.c_str(), nullptr);
+        }
+        save();
+    }
+
     void panels() {
-        std::string picked;
+        std::string picked, font;
         {
             std::lock_guard g(pickedLock_);
             std::swap(picked, picked_);
+            std::swap(font, pickedFont_);
         }
+        if (!font.empty()) chooseFont(font);
         if (!picked.empty()) addFolder(picked, true);
         if (!host.running()) launcher();
         if (host.showDebug) debug();
@@ -324,7 +371,7 @@ class Player {
 };
 
 int run(int argc, char** argv) {
-    std::string action, arg, recordFolder, logFile;
+    std::string action, arg, recordFolder, logFile, soundFont;
     std::vector<std::string> roots;
     int language = -1, frames = 0, every = 1;
     uint32_t seed = 0;
@@ -344,6 +391,7 @@ int run(int argc, char** argv) {
             arg = next();
         } else if (a == "--expert") expert = true;
         else if (a == "--language") language = std::clamp(std::atoi(next().c_str()), 0, LANGUAGES - 1);
+        else if (a == "--soundfont") soundFont = std::filesystem::absolute(next()).string();
         else if (a == "--no-intro") intro = false;
         else if (a == "--seed") seed = (uint32_t)std::strtoul(next().c_str(), nullptr, 0);
         else if (a == "--auto") automatic = true;
@@ -392,8 +440,12 @@ int run(int argc, char** argv) {
     if (language >= 0) p->settings.language = language;
     if (expert) p->settings.hard = true;
     p->host.seed(seed ? seed : automatic ? 1 : (uint32_t)SDL_GetPerformanceCounter());
+    if (!soundFont.empty()) p->settings.soundFont = soundFont;
     p->apply();
-
+    if (!soundFont.empty() && p->settings.soundFont.empty()) {
+        std::fprintf(stderr, "not a SoundFont: %s\n", soundFont.c_str());
+        return 1;
+    }
     try {
         if (action == "--play") p->playGame();
         else if (action == "--forest") p->playForest(intro, unhurt);
