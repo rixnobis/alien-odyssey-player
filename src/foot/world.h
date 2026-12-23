@@ -262,6 +262,7 @@ class World {
     size_t firstPlace_ = 0;
     Actor* place(std::unique_ptr<Actor> a, size_t first, bool last);
     int viewDrawn_ = -1;
+    int unseen_ = 0;  // pictures in a row without a view
     std::vector<uint16_t> depth_;
     void draw();
     void useTerminal();
