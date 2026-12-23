@@ -53,8 +53,8 @@ class StaffWorker : public ArmGunner {
   public:
     static constexpr Kind KIND{
         .type = STAFF_WORKER, .model = Models::StaffWorker, .next = 0xbcb50, .animations = 0xbcc7b, .postures = 13,
-        .stands = 0x10, .lies = 0xc, .settled = bits({0, 1, 2, 7, 8, 0xc}), .step = 0x5b0, .bend = 0x5b0, .circle = TURN,
-        .facing = TURN_HALF, .oneWay = false, .turnLeft = 0x15, .radius = fix(12), .close = 0x56a3d7,
+        .stands = 0x10, .lies = 0xc, .settled = bits({0, 1, 2, 7, 8, 0xc}), .step = 0x5b0, .bend = 0x5b0,
+        .circle = TURN, .facing = TURN_HALF, .oneWay = false, .turnLeft = 0x15, .radius = fix(12), .close = 0x56a3d7,
         .arrive = 0x362666, .depart = 0x362666, .punch = 3, .harm = fix(2.5), .fromFront = {10, 15},
         .fromBack = {11, 16}, .fromLeft = {12, 17}, .fromRight = {13, 18}, .space = fix(100), .brag = First,
         .stepSound = 4,
@@ -283,8 +283,8 @@ class Gunman : public Walker {
         return habits_.up;
     }
 
-    // `done` tells which animation is over. There are single shots, bursts, a fan of shots into three directions, and low
-    // ones for a player who crouches. The count of shots only starts again after the first two kinds.
+    // `done` tells which animation is over. There are single shots, bursts, a fan of shots into three directions, and
+    // low ones for a player who crouches. The count of shots only starts again after the first two kinds.
     int nextShot(int done) {
         if (done < 0 || done > 18 || done == 5) return animation;
         const int fan = habits_.fan;
@@ -423,7 +423,7 @@ class BaseLeader : public Walker {
     enum { Rocket = 3, FallDown = 10 };                // wishes
     enum { SHOT = 0x13, SHOTS = 0x16, LOW_SHOTS = 0x17, NEXT_SHOT = 0x19, ROCKET = 0x1c };  // animations
     Node &fist_, &launcher_;
-    bool aims_ = false;  // at the player while he walks
+    bool aims_ = false;  // at the player, though he walks or turns
 
   public:
     BaseLeader(World& w, Fighter& r)
@@ -432,7 +432,8 @@ class BaseLeader : public Walker {
     }
 
   private:
-    void begins() override { aims_ = inSight((Angle)record.sight * 2); }
+    // His gun goes off once more while he falls dead.
+    void begins() override { aims_ = life <= 0 || inSight((Angle)record.sight * 2); }
 
     void atPlayer() override {
         Walker::atPlayer();

@@ -27,7 +27,7 @@ struct Colour {
     Fix height = 0;
     int surface = 0;  // what steps sound like, 0 to 4
 
-    // Which of these a colour has depends on its kind (see COLOURS in level.cpp).
+    // Which of these a colour has depends on its kind (see fields() of a Colour in level.cpp).
     int trigger = 0;  // another colour of the room that sets this one off
     int room = 0, colour = 0;  // where a way through leads
     Fix x = 0, z = 0;          // the middle of a door, or one post of a beam

@@ -32,6 +32,7 @@ Outcome OnFoot::run(const Bytes& script) {
         world.player.result = 0;
         world.begin();
     }
+    armoury = world.level.name == foot::Level::Armoury;
     if (world.left) return Outcome::Left;
     return world.player.result == 2 ? Outcome::Won : Outcome::Lost;
 }

@@ -1,6 +1,6 @@
 // Films, one after the other as a .TAB file has them, and fades. Both are actors: each picture they do their next step.
 #include <algorithm>
-#include <cctype>
+#include <cstdlib>
 
 #include "world.h"
 
@@ -13,13 +13,13 @@ constexpr int LISTS = 5;
 constexpr int STEPS = 8;  // of a fade
 constexpr int SPACE = 57;  // skips a film, whatever the keys are set to
 
-// The names in a .TAB file. In front of them is the number of the list of subtitles.
+// The names in a .TAB file, one in a line. The first line is the number of the list of subtitles.
 std::vector<std::string> namesIn(const Bytes& file, int& subtitles) {
     std::vector<std::string> words;
     bool between = true;
     for (uint8_t c : file) {
         if (c == 0x1a) break;  // the end of a text in DOS
-        if (std::isspace(c)) {
+        if (c < ' ' || c == 127) {
             between = true;
         } else {
             if (between) words.emplace_back();
@@ -202,7 +202,7 @@ void World::playFilms(const std::string& tab, Then then, int how) {
     std::vector<std::string> names = namesIn(file, subtitles);
     films.subtitles = subtitles;
     films.number = 0;
-    films.swapHalves = subtitles == 1 || subtitles == 4;  // the long ones, with several palettes
+    films.swapHalves = (subtitles == 1 || subtitles == 4) && !(how & KEEP_PALETTE);  // long ones, with many palettes
     films.tune = subtitles == 1 || subtitles == -1;
     if (films.tune) pickTune(level.name == Level::Commbunk ? FilmTune : ArmouryFilmTune);
     films.how = how;
