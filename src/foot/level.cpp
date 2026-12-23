@@ -370,6 +370,8 @@ void fields(F& f, Room& r) {
 class Reader {
   public:
     explicit Reader(const Bytes& text) : text_(text) {}
+    Reader(const Reader&) = delete;
+    Reader& operator=(const Reader&) = delete;
 
     // The original does not end the characters of a number with a point before it works out what they are, so digits that
     // are left from what was read before stand behind them and count too. That is why the last bit of some places and
@@ -499,8 +501,8 @@ class Reader {
         for (char c = next(); digit(c) || c == '.' || c == 'e' || c == 'E' || c == '-'; c = next())
             if (to < behind_ + NUMBER) *to++ = c;
         // By way of a number of 32 bits, as in the original: large ones lose their last digits.
-        const float whole = std::trunc((float)valueOf(behind_, left_.data() + left_.size()) * 65536.0f);
-        return whole >= -2147483648.0f && whole < 2147483648.0f ? (Fix)whole : INT_MIN;
+        const float value = std::trunc((float)valueOf(behind_, left_.data() + left_.size()) * 65536.0f);
+        return value >= -2147483648.0f && value < 2147483648.0f ? (Fix)value : INT_MIN;
     }
     // As much of it as is a number: -12.34e-5, or 0.
     static double valueOf(const char* from, const char* end) {
