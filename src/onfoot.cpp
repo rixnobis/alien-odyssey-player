@@ -19,6 +19,14 @@ Outcome OnFoot::run(const Bytes& script) {
     // Both are too large for the stack of a Windows program.
     const auto place = std::make_unique<foot::World>(*this);
     foot::World& world = *place;
+    struct Shown {
+        foot::World** at;
+        ~Shown() {
+            if (at) *at = nullptr;
+        }
+    } onlooker{shown};
+    if (shown) *shown = &world;
+    world.unhurt = unhurt;
     if (std::string wrong = world.level.read(script); !wrong.empty()) throw std::runtime_error(wrong);
     world.saveFolder = saveFolder;
     world.keepSettings = keepSettings;

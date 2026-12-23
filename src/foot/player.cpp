@@ -57,6 +57,8 @@ unsigned Psaph::traits() const { return (unsigned)entry(2); }
 
 bool Psaph::canReach() const { return traits() & CROUCHED; }
 void Psaph::reach() { wish = Take; }
+bool Psaph::armed() const { return traits() & ARMED; }
+bool Psaph::changesGun() const { return entry(1) == Gun; }
 bool Psaph::takes() const { return entry(1) == Take && events & TAKE; }
 
 void Psaph::start(int number) {

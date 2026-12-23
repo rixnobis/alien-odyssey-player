@@ -6,6 +6,8 @@
 
 namespace foot {
 
+using enum TerminalAct;
+
 namespace {
 
 // The lists of the pages name a function of the original for each button. First those that go to another page.
@@ -17,21 +19,6 @@ constexpr Link LINKS[] = {
     {0x43c2c, 0xbf729, false}, {0x45f8a, 0xc08e5, false}, {0x474d0, 0xc1e2d, false}, {0x43f30, 0xbe01b, true},
     {0x43f7e, 0xbe56d, true},  {0x43fcc, 0xbee4b, true},  {0x4401a, 0xc0007, true},  {0x44068, 0xc071f, true},
     {0x440b6, 0xc36e1, true},  {0x44104, 0xc3df9, true},  {0x44152, 0xc4c29, true},  {0x441a0, 0xc3c33, true},
-};
-enum Act : uint32_t {
-    LEAVE = 0x43ac3, BACK_PAGE = 0x43aee, FILES = 0x43b79, FILE_BEFORE = 0x48755, FILE_AFTER = 0x487f0,
-    MAP_LEFT = 0x485e5, MAP_RIGHT = 0x4862e, MAP_UP = 0x4869c, MAP_DOWN = 0x486e5, DENY = 0x4815d, NOTHING = 0x4898a,
-    FAN_PAGE = 0x481c2, REACTOR_PAGE = 0x48305, GATE_PAGE = 0x43cb9, GATE = 0x43e53,
-    ALARM_PAGE = 0x4443b, ALARM_REFUSES = 0x444cc, ALARM = 0x446e7,
-    BRIDGE_PAGE = 0x447fe, BRIDGE = 0x449d4, REPAIR_PAGE = 0x44a6f, REPAIR = 0x44c20,
-    EMERGENCY_PAGE = 0x44ccc, EMERGENCY = 0x44e94,
-    ENTRANCE_PAGE = 0x44fce, ENTRANCE = 0x4502d, BAY_PAGE = 0x450a7, BAY = 0x45106, PLANT_PAGE = 0x45180, PLANT = 0x45214,
-    COVER_PAGE = 0x45313, COVER = 0x454f0, BEAM_PAGE = 0x455e9, BEAM = 0x4570b, SLAVE_PAGE = 0x4601a, SLAVE = 0x46194,
-    WEAPON_1 = 0x459c7, WEAPON_2 = 0x45a88, WEAPON_3 = 0x45b49, WEAPON_4 = 0x45c0a, UPGRADE = 0x45edf,
-    SWING_PAGE = 0x46278, SWING = 0x463cb, FURNACE_PAGE = 0x464b0, SLUG = 0x46761,
-    SYSTEM_PAGE = 0x467a2, PIPES_PAGE = 0x46a60, FUEL_PAGE = 0x46d13, ELEMENT = 0x47348, MIX = 0x47429,
-    CELLS_PAGE = 0x47658, CODE = 0x479a9, TRY_CODE = 0x47ae4, LIFT_PAGE = 0x47c91, LIFT = 0x47e9e,
-    CAGE_PAGE = 0x47f18, CAGE = 0x48102
 };
 enum PageAt : uint32_t {
     FILES_AT = 0xc0ffd, GATE_AT = 0xbe1e1, ALARM_AT = 0xbe733, BRIDGE_AT = 0xbf011, REPAIR_AT = 0xbf1d7,
@@ -122,7 +109,8 @@ bool Terminals::act(Button& b) {
             return true;
         }
     auto scroll = [&](int& at, int step, int last) { at = std::clamp(at + step, 0, std::max(last, 0)); };
-    switch (b.act) {
+    const TerminalAct what = (TerminalAct)b.act;
+    switch (what) {
         case LEAVE:
             leaving_ = true;
             break;
@@ -142,13 +130,13 @@ bool Terminals::act(Button& b) {
         case MAP_LEFT:
         case MAP_RIGHT: {
             Button& map = button(MAP);
-            scroll(map.x, b.act == MAP_LEFT ? -MAP_STEP : MAP_STEP, sprites_.at(map.sprite).w - MAP_W);
+            scroll(map.x, what == MAP_LEFT ? -MAP_STEP : MAP_STEP, sprites_.at(map.sprite).w - MAP_W);
             return false;
         }
         case MAP_UP:
         case MAP_DOWN: {
             Button& map = button(MAP);
-            scroll(map.y, b.act == MAP_UP ? -MAP_STEP : MAP_STEP, sprites_.at(map.sprite).h - MAP_H);
+            scroll(map.y, what == MAP_UP ? -MAP_STEP : MAP_STEP, sprites_.at(map.sprite).h - MAP_H);
             return false;
         }
         case DENY:
@@ -344,7 +332,7 @@ bool Terminals::act(Button& b) {
         case SYSTEM_PAGE:
         case PIPES_PAGE:
             if (!allowed(3)) break;
-            go(b.act == SYSTEM_PAGE ? SYSTEM_AT : PIPES_AT);
+            go(what == SYSTEM_PAGE ? SYSTEM_AT : PIPES_AT);
             regulators_ = controls_.regulators();
             break;
         case FUEL_PAGE:

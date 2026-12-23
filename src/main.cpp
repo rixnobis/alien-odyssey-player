@@ -58,6 +58,7 @@ void usage(const char* self) {
                  "  --keys <file>        with --auto, the keys to press on foot, a line for each picture\n"
                  "  --saves <folder>     where the parts on foot keep saved games\n"
                  "  --log <file>         with --auto, write down what it does\n"
+                 "  --savekeys <file>    with --auto, write down what it presses, for --keys\n"
                  "  --record <folder>    with --auto, save the pictures and the sound\n"
                  "  --every <number>     with --record, save only one picture in so many\n",
                  self);
@@ -139,6 +140,8 @@ class Player {
     Host host;
     Saved settings;
     Ride* ride = nullptr;  // the one being played
+    foot::World* onFoot = nullptr;  // the same for the parts on foot
+    bool unhurt = false;
 
     void save() {
         settings.sound = host.soundVolume;
@@ -229,6 +232,8 @@ class Player {
     OnFoot foot() {
         OnFoot part(host, settings);
         part.saveFolder = saveFolder();
+        part.shown = &onFoot;
+        part.unhurt = unhurt;
         part.keepSettings = [this](bool subtitles) {
             settings.subtitles = subtitles;
             save();
@@ -436,7 +441,7 @@ class Player {
 };
 
 int run(int argc, char** argv) {
-    std::string action, arg, recordFolder, logFile, keysFile, soundFont, saves;
+    std::string action, arg, recordFolder, logFile, keysFile, savedKeys, soundFont, saves;
     std::vector<std::string> roots;
     int language = -1, frames = 0, every = 1;
     uint32_t seed = 0;
@@ -468,6 +473,7 @@ int run(int argc, char** argv) {
         else if (a == "--traitor") traitor = true;
         else if (a == "--record") recordFolder = next();
         else if (a == "--log") logFile = next();
+        else if (a == "--savekeys") savedKeys = next();
         else if (a == "--keys") keysFile = next();
         else if (a == "--saves") saves = next();
         else if (a == "--every") every = std::max(std::atoi(next().c_str()), 1);
@@ -495,13 +501,15 @@ int run(int argc, char** argv) {
         std::fprintf(stderr, "cannot write to %s\n", recordFolder.c_str());
         return 1;
     }
-    AutoRobot robot(&p->ride, recordFolder.empty() ? nullptr : &recorder);
+    AutoRobot robot(&p->ride, &p->onFoot, recordFolder.empty() ? nullptr : &recorder);
     robot.loser = lose;
     robot.watcher = watch;
     robot.wild = wild;
     robot.traitor = traitor;
     robot.limit = frames;
     if (!logFile.empty()) robot.log.open(logFile);
+    if (!savedKeys.empty()) robot.saved.open(savedKeys);
+    p->unhurt = unhurt;
     if (!keysFile.empty() && !robot.loadKeys(keysFile)) {
         std::fprintf(stderr, "no keys in %s\n", keysFile.c_str());
         return 1;

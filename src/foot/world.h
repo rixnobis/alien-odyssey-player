@@ -232,6 +232,8 @@ class World {
     bool toPrison = false;  // the cage was opened: the last fight
     bool terminal = false;  // the player uses a terminal: a screen of its own
     bool truck = false;     // the last ride of the first level
+    bool riding = false;    // it is on, or one of its films
+    const Mask* targets = nullptr;  // what can be shot from it
     int lastRefusal = -1;    // the place among the actors of the locked door the player was last sent away from
     bool left = false;      // from the menu: `player.result` is 2 for that, too
 

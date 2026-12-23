@@ -26,6 +26,8 @@ class RoomFiles {
     // The floor. Outside of the map there is colour 0.
     void cell(Fix x, Fix z, int& cx, int& cz) const;
     int colourOfCell(int cx, int cz) const;
+    int width() const { return width_; }  // in cells
+    int height() const { return height_; }
     void placeOfCell(int cx, int cz, Fix& x, Fix& z) const;  // back again
     int colour(Fix x, Fix z) const;
     int viewsFor(Fix x, Fix z) const;  // a bit for each view that can show this place

@@ -64,6 +64,8 @@ void AutoRobot::frame(Host& host, Input& input) {
     } else if (*ride_ && (*ride_)->playing) {
         if (auto* f = dynamic_cast<Forest*>(*ride_)) forest(*f, input);
         if (auto* m = dynamic_cast<Mine*>(*ride_)) mine(*m, input);
+    } else if (*onFoot_ && keys.empty()) {
+        walker_.frame(**onFoot_, input);
     } else {
         input.fire = !watcher && frames % 8 == 0;
     }
@@ -83,6 +85,18 @@ void AutoRobot::frame(Host& host, Input& input) {
     if (log.is_open())
         log << (input.moved ? input.x : -1) << ' ' << (input.moved ? input.y : -1) << ' ' << input.fire << ' '
             << input.shield << ' ' << input.bankLeft << ' ' << input.bankRight << ' ' << host.seed() << '\n';
+    if (saved.is_open()) save(input);
+}
+
+void AutoRobot::save(const Input& input) {
+    for (size_t i = 0; i < input.keys.size(); i++)
+        if (input.keys[i]) saved << i << ' ';
+    if (input.moved || input.fire != savedButton_)
+        saved << 'm' << (input.moved ? input.x : -1) << ',' << (input.moved ? input.y : -1) << ',' << input.fire;
+    savedButton_ = input.fire;
+    if (!walker_.news.empty()) saved << " # " << frames << ' ' << walker_.news;
+    walker_.news.clear();
+    saved << '\n';
 }
 
 bool AutoRobot::loadKeys(const std::string& file) {

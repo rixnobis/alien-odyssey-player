@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "footrobot.h"
 #include "forest.h"
 #include "host.h"
 #include "mine.h"
@@ -34,7 +35,7 @@ class Recorder {
 
 class AutoRobot : public Robot {
   public:
-    AutoRobot(Ride** ride, Recorder* recorder) : ride_(ride), recorder_(recorder) {}
+    AutoRobot(Ride** ride, foot::World** onFoot, Recorder* recorder) : ride_(ride), onFoot_(onFoot), recorder_(recorder) {}
     void frame(Host& host, Input& input) override;
     bool loser = false;    // never fires: the endings of a lost game need testing too
     bool watcher = false;  // sees every video to its end
@@ -50,13 +51,18 @@ class AutoRobot : public Robot {
     // A line for each: PC key numbers, or "40 * 72 42" for forty of them; "mX,Y,B" moves the mouse to X, Y with its
     // button B (1 down, 0 up).
     bool loadKeys(const std::string& file);
+    std::ofstream saved;   // what was pressed, as loadKeys() reads it
     std::ofstream log;     // for each picture: x, y (-1: the pointer did not move), fire, shield, bank left and right, the random number
 
   private:
     std::minstd_rand dice_{1};
     bool button_ = false;
     Ride** ride_;
+    foot::World** onFoot_;
+    FootRobot walker_;
     Recorder* recorder_;
+    void save(const Input& input);
+    bool savedButton_ = false;
     void forest(const Forest& f, Input& input);
     void mine(const Mine& m, Input& input);
 };
