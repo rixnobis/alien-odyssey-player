@@ -195,6 +195,7 @@ void RoomFiles::cell(Fix x, Fix z, int& cx, int& cz) const {
 
 void RoomFiles::placeOfCell(int cx, int cz, Fix& x, Fix& z) const {
     constexpr int64_t CELL = (int64_t)1 << 32;
+    if (!scaleX_ || !scaleZ_) return;
     x = add((Fix)((int16_t)cx * CELL / scaleX_), x0_);
     z = add((Fix)((int16_t)cz * CELL / scaleZ_), z0_);
 }
