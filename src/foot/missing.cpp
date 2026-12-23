@@ -8,9 +8,6 @@ namespace foot {
 
 // colours.cpp
 void makeColour(World&, int) {}
-// things.cpp
-void makeThing(World&, Object&) {}
-int World::regulatorsDone() const { return 0; }
 // fighters.cpp
 void makeFighter(World&, Object&) {}
 // robots.cpp, boss.cpp

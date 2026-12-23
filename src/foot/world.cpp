@@ -35,13 +35,13 @@ World::~World() { removeAll(); }
 
 // ---- actors ----
 
-Actor* World::place(std::unique_ptr<Actor> a, bool last) {
+Actor* World::place(std::unique_ptr<Actor> a, size_t first, bool last) {
     Actor* const p = a.get();
     if (last) {
         for (size_t i = ACTORS; i-- > 0;)
             if (!actors_[i]) return actors_[i] = std::move(a), p;
     } else {
-        for (size_t i = firstPlace_; i < ACTORS; i++)
+        for (size_t i = first; i < ACTORS; i++)
             if (!actors_[i]) return actors_[i] = std::move(a), p;
     }
     throw std::runtime_error("Too much is going on in this room");
@@ -54,6 +54,12 @@ void World::remove(Actor& a) {
             gone_.push_back(std::move(p));
             return;
         }
+}
+
+size_t World::placeOf(const Actor& a) const {
+    size_t i = 0;
+    while (i < ACTORS && actors_[i].get() != &a) i++;
+    return i;
 }
 
 void World::removeAll() {
