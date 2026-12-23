@@ -36,8 +36,8 @@ class WallGun : public Thing {
     void begin(int animation) {
         body_->start(animation_ = animation);
         world.models.show(*body_);
-        left_ = body_->part("left_muzz");
-        right_ = body_->part("right_muzz");
+        left_ = body_->part("left-muzz");
+        right_ = body_->part("right-muzz");
     }
     int entry(int offset) const {
         return world.program.byteAt(ANIMATIONS + (uint32_t)(animation_ * ENTRY + offset));
