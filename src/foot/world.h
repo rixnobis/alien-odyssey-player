@@ -92,20 +92,27 @@ class World {
     int view = -1;
     int clock = 90;  // counts the pictures; the original starts here, and doors ask how long ago something was
     bool paused = false;  // a film or the menu is on: nobody but those moves
+    bool filmRuns = false;  // pictures of a film are coming; not while it fades out at its end
 
     // ---- actors ----
     static constexpr int ACTORS = 100;
     // Takes the first free place; or the last one, for what has to have its turn after everybody else.
     template <class T, class... A>
     T* add(A&&... a) {
-        return static_cast<T*>(place(std::make_unique<T>(*this, std::forward<A>(a)...), false));
+        return static_cast<T*>(place(std::make_unique<T>(*this, std::forward<A>(a)...), firstPlace_, false));
+    }
+    // The first free place that is not before this one.
+    template <class T, class... A>
+    T* addFrom(size_t first, A&&... a) {
+        return static_cast<T*>(place(std::make_unique<T>(*this, std::forward<A>(a)...), first, false));
     }
     template <class T, class... A>
     T* addLast(A&&... a) {
-        return static_cast<T*>(place(std::make_unique<T>(*this, std::forward<A>(a)...), true));
+        return static_cast<T*>(place(std::make_unique<T>(*this, std::forward<A>(a)...), 0, true));
     }
     void remove(Actor& a);  // frees its place at once; it may be called for `this`, as the last thing
     void removeAll();
+    size_t placeOf(const Actor& a) const;
     const std::array<std::unique_ptr<Actor>, ACTORS>& actors() const { return actors_; }
     Actor* find(Actor::Type t) const;  // the first one, or null
     Actor* psaph() const { return find(Actor::PSAPH); }
@@ -225,7 +232,7 @@ class World {
     std::array<std::unique_ptr<Actor>, ACTORS> actors_;
     std::vector<std::unique_ptr<Actor>> gone_;  // removed in this turn
     size_t firstPlace_ = 0;
-    Actor* place(std::unique_ptr<Actor> a, bool last);
+    Actor* place(std::unique_ptr<Actor> a, size_t first, bool last);
     int viewDrawn_ = -1;
     std::vector<uint16_t> depth_;
     void readKeys();

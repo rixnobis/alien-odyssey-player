@@ -17,6 +17,11 @@ class Psaph : public Actor {
     uint8_t events = 0;   // of the picture that is shown
     int surface = 0;
 
+    // Picking something up: what lies there tells him to reach for it while he crouches, and is his when he takes it.
+    bool canReach() const;
+    void reach();
+    bool takes() const;
+
   private:
     Node* gun_ = nullptr;   // the flash
     Node* head_ = nullptr;

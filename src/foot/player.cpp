@@ -52,6 +52,10 @@ Psaph::~Psaph() { world.models.release(body); }
 int Psaph::entry(int offset) const { return world.program.byteAt(ANIMATIONS + (uint32_t)(animation * ENTRY + offset)); }
 unsigned Psaph::traits() const { return (unsigned)entry(2); }
 
+bool Psaph::canReach() const { return traits() & CROUCHED; }
+void Psaph::reach() { wish = Take; }
+bool Psaph::takes() const { return entry(1) == Take && events & TAKE; }
+
 void Psaph::start(int number) {
     animation = number;
     body->start(number);
