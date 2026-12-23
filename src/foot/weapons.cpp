@@ -25,6 +25,9 @@ constexpr Fix STRAIGHT = fix(100);      // how far ahead a shot without a target
 constexpr Fix ROBOT_AIM = fix(2), ROBOT_RADIUS = fix(5);
 constexpr Fix SHIELD_AHEAD = fix(60);
 constexpr int FLYER_HELP = 0x71c;       // how far beside the way of spit and rockets a thing may be
+// The original takes a wrong field for the leader's radius, a number that depends on where his model lies in memory.
+// It is always large, so he is easy to hit; this is about what a computer of the time had there.
+constexpr Fix LEADER_AIM = fix(96);
 constexpr Fix BODY = fix(8);            // the radius all enemies have for spit and rockets
 constexpr int CLANG = 0x63, FIZZLE = 0x62, CRACK = 0x65, SHIELD_HIT = 0x2b, BLAST = 0x32, LIZARD_CRY = 0x1a;
 constexpr int GLASS_FLAG = 0x16, GLASS_REMARK = 0x9d;
@@ -109,7 +112,8 @@ bool aimAt(World& w, Actor& a, const Vector& from, Angle yaw, int help, Vector& 
         const Fighter3D& f = static_cast<const Fighter3D&>(a);
         if (f.flags & Actor::DEAD || f.gone()) return false;
         // They are aimed at where they wanted to go, even if something was in their way.
-        return round(f.x, f.z, f.radius, {f.record.x, add(f.y, k->chest), f.record.z});
+        const Fix radius = a.type == Actor::BASE_LEADER ? LEADER_AIM : f.radius;
+        return round(f.x, f.z, radius, {f.record.x, add(f.y, k->chest), f.record.z});
     }
     switch (a.type) {
         case Actor::PSAPH:
@@ -253,7 +257,7 @@ void Shot::direct(const Vector& start, const Vector& aim, int colour) {
         i->showOnly(colour % 5);
         i->root.material = world.models.material(Models::Effects, colour);
         i->root.matrix = shape;
-        world.models.show(*i);
+        world.models.showEffect(*i);
     }
 }
 
@@ -494,7 +498,7 @@ class Spit : public Flyer {
         body_->root.material = w.models.material(Models::Spit, 0);
         body_->root.matrix = Matrix::turnedY(yaw);
         body_->root.matrix.setPlace(at);
-        w.models.show(*body_);
+        w.models.showEffect(*body_);
     }
     void run() override;
 
