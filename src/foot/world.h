@@ -10,12 +10,14 @@
 #include "level.h"
 #include "models.h"
 #include "roomfiles.h"
+#include "sound.h"
 
 namespace foot {
 
 class World;
 class AudioKey;
 class Panel;
+class Terminals;
 
 class Actor {
   public:
@@ -89,7 +91,7 @@ class World {
     Room& room(int n) { return *level.rooms[(size_t)n]; }
     bool secondFile() { return room().variant != 0; }
     int view = -1;
-    int clock = 0;  // pictures since the start of the level
+    int clock = 90;  // counts the pictures; the original starts here, and doors ask how long ago something was
     bool paused = false;  // a film or the menu is on: nobody but those moves
 
     // ---- actors ----
@@ -97,14 +99,20 @@ class World {
     // Takes the first free place; or the last one, for what has to have its turn after everybody else.
     template <class T, class... A>
     T* add(A&&... a) {
-        return static_cast<T*>(place(std::make_unique<T>(*this, std::forward<A>(a)...), false));
+        return static_cast<T*>(place(std::make_unique<T>(*this, std::forward<A>(a)...), firstPlace_, false));
+    }
+    // The first free place that is not before this one.
+    template <class T, class... A>
+    T* addFrom(size_t first, A&&... a) {
+        return static_cast<T*>(place(std::make_unique<T>(*this, std::forward<A>(a)...), first, false));
     }
     template <class T, class... A>
     T* addLast(A&&... a) {
-        return static_cast<T*>(place(std::make_unique<T>(*this, std::forward<A>(a)...), true));
+        return static_cast<T*>(place(std::make_unique<T>(*this, std::forward<A>(a)...), 0, true));
     }
     void remove(Actor& a);  // frees its place at once; it may be called for `this`, as the last thing
     void removeAll();
+    size_t placeOf(const Actor& a) const;
     const std::array<std::unique_ptr<Actor>, ACTORS>& actors() const { return actors_; }
     Actor* find(Actor::Type t) const;  // the first one, or null
     Actor* psaph() const { return find(Actor::PSAPH); }
@@ -129,6 +137,7 @@ class World {
     void clearShots();  // shots, spit, rockets, effects
 
     // ---- input ----
+    void readKeys();  // once for each picture
     bool key(Key k) const;
     void eat(Key k);  // counts as up for the rest of this picture
     bool typed(int n) const { return n > 0 && n < 128 && keys_[(size_t)n] != Up; }  // by its number on a PC keyboard
@@ -139,37 +148,59 @@ class World {
         return true;
     }
     void forgetKeys() { keys_.fill(Up); }  // as if all were let go
+    int lastTyped() const;                 // a key that is down, or 0
+    const Input& input() const { return input_; }  // of this picture, for the mouse
 
     // ---- what is heard (sound.cpp) ----
     struct Sound {
         int id = 0;
     };
-    // `n` as in the original's calls: under 13 the surface decides which one it is, from 0x88 on it is a line that is
-    // spoken, with its subtitle. `at`: what it comes from, or null for the middle.
+    // `n` as in the original's calls: under 0x13 the surface decides which one it is, from 0x88 on it is a line that is
+    // spoken, with its subtitle; -1 is none. `at`: what it comes from, or null for the middle. What the handle had is
+    // stopped first.
     void sound(int n, const Node* at = nullptr, int surface = 0, Sound* handle = nullptr, bool loop = false);
-    void stopSound(Sound& handle);
+    void soundAt(int n, const Vector& place, int surface = 0, Sound* handle = nullptr, bool loop = false);
+    void stopSound(const Sound& handle);
+    void moveSound(const Sound& handle, Hearing h);  // of one that is on
+    Hearing hear(const Vector& place) const;         // from the camera that is on
     void sayOnce(int flag, int n);  // a line that is spoken only the first time
+    bool speaking() const { return heard_.left != 0; }  // a line is on
     void sayGotcha();               // sometimes, when an enemy dies
+
+    void openSounds();   // once the program is there; throws std::runtime_error when a file is missing
+    void closeSounds();  // at the end
+    void stopSounds();         // all of them, the room's too
+    void stopRoomSounds();     // that belong to the room that was left; what somebody says goes on
+    void fullVolume();         // after a fade
+    void holdSounds(bool on);  // for the menu: all but the room's
+    void holdLoops(bool on);   // for the terminal
+
+    // The background sound. It is silent until setBackground(), which is for each change of the view.
+    void startBackground();     // of this room, when roomNumber is the new one and `view` -1
+    void setBackground(int volume, int pan);
+    void changeReactorSound();  // when a regulator was destroyed
+
     enum Tune { FilmTune = 0, CommbunkTune = 1, CountdownTune = 2, ArmouryFilmTune = 3, ArmouryTune = 4 };
     void playTune(int number);
+    void playLevelTune();      // the one that belongs here; not when a film has just brought its own
     void stopTune();
     void changeTune();         // in every picture: goes on to where the game's events want it to be
-    void branchTune(int to);
-    void stopSounds();         // all of them
-    void stopRoomSounds();     // that belong to the room that was left
-    void fullVolume();         // after a fade
-    void startBackground();    // of this room
-    void setBackground(int volume, int pan);
-    void drawSubtitle(Canvas& c);  // of a spoken line
-    void giveHints();              // spoken ones that some rooms have
+    void branchTune(int to);   // of the countdown: -2 for the truck, -3 when it is lost, -4 when it is won
+
+    // On each picture of a room, over everything else. `colours`: another palette than that of the rooms.
+    void drawSubtitle(Canvas& c, const uint8_t* colours = nullptr);
+    void giveHints() { giveHints(true); }  // spoken ones that some rooms have; with each picture, after drawSubtitle()
 
     // ---- films and fades (films.cpp) ----
     using Then = std::function<void()>;
-    enum FilmFlag { NO_FADE_OUT = 1, KEEP_PALETTE = 2, ONE_HALF = 4, NO_SKIP = 8, STOP_SOUNDS = 0x10, DROP_LATE = 0x20 };
+    // HOLD_SOUNDS: those that are on go on after it. DROP_LATE is for slow computers; there is nothing to do for it.
+    enum FilmFlag { NO_FADE_OUT = 1, KEEP_PALETTE = 2, ONE_HALF = 4, NO_SKIP = 8, HOLD_SOUNDS = 0x10, DROP_LATE = 0x20 };
     void playFilms(const std::string& tab, Then then, int how);  // GRAPHICS/LEVEL/*.TAB; everything stands still
     void fadeIn(Then then = {}, bool sound = false);
     void fadeOut(Then then, bool sound);
-    void drawFilm(Canvas& c);  // while `paused`: the film or the menu
+    // While `paused`: the film with its subtitle. Leaves the picture as it is when the last thing drawn was a room.
+    void drawFilm(Canvas& c);
+    FilmShow films;
 
     // ---- effects (effects.cpp) ----
     Node* effect(Models kind, int animation);  // plays once; the caller puts it in its place
@@ -185,11 +216,26 @@ class World {
 
     std::unique_ptr<AudioKey> audioKey;
     std::unique_ptr<Panel> panel;
+    std::unique_ptr<Terminals> terminals;  // since the first use of one
     int cameFrom = -1;      // the room before this one
+    Player beforeLastFight;  // as the player came into the last room: what a game that is saved there starts with
     bool blueSuit = false;  // the player's skin is the one covered with slime
     bool toPrison = false;  // the cage was opened: the last fight
     bool terminal = false;  // the player uses a terminal: a screen of its own
     bool truck = false;     // the last ride of the first level
+    int lastRefusal = -1;    // the place among the actors of the locked door the player was last sent away from
+    bool left = false;      // from the menu: `player.result` is 2 for that, too
+
+    // ---- what was typed (cheats.cpp) ----
+    bool cheats = false;     // they are allowed
+    bool unhurt = false;     // the player's life stays full
+    bool healed = false;     // it becomes full once
+    bool mildFilms = false;  // a few deaths have another film, which shows less
+
+    // ---- from the menu (panel.cpp) ----
+    std::string saveFolder;  // where saved games are; without one there are none
+    std::function<void(bool subtitles)> keepSettings;  // writes them down; the volumes are those of the host
+    std::string loadThis;    // a saved game was chosen: what to go on with after picture() gave back false
 
     void begin();  // after the level was read
 
@@ -199,14 +245,32 @@ class World {
   private:
     enum KeyState : uint8_t { Up, Down, Eaten };
     std::array<KeyState, 128> keys_{};
+    Input input_;
     std::array<std::unique_ptr<Actor>, ACTORS> actors_;
     std::vector<std::unique_ptr<Actor>> gone_;  // removed in this turn
     size_t firstPlace_ = 0;
-    Actor* place(std::unique_ptr<Actor> a, bool last);
+    Actor* place(std::unique_ptr<Actor> a, size_t first, bool last);
     int viewDrawn_ = -1;
     std::vector<uint16_t> depth_;
-    void readKeys();
     void draw();
+    void useTerminal();
+
+    // sound.cpp
+    Heard heard_;
+    size_t bankOf(int number) const;
+    ::Sound sampleOf(int number);
+    ::Sound reactorSound() const;
+    int start(const ::Sound& s, bool loop, Hearing h, bool spoken, bool stays);
+    void play(int n, int surface, Sound* handle, bool loop, const Vector* place);
+    int commbunkPart(int part, int wanted);
+    int armouryPart(int part) const;
+    int countdownPart();
+    int partOf(int tune, int part, int wanted);
+    void pickTune(int number);
+    void startTune();
+    void giveHints(bool drawn);  // else after a fade
+    friend class FadeActor;
+    friend class FilmActor;
 };
 
 }  // namespace foot

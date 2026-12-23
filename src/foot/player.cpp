@@ -52,6 +52,10 @@ Psaph::~Psaph() { world.models.release(body); }
 int Psaph::entry(int offset) const { return world.program.byteAt(ANIMATIONS + (uint32_t)(animation * ENTRY + offset)); }
 unsigned Psaph::traits() const { return (unsigned)entry(2); }
 
+bool Psaph::canReach() const { return traits() & CROUCHED; }
+void Psaph::reach() { wish = Take; }
+bool Psaph::takes() const { return entry(1) == Take && events & TAKE; }
+
 void Psaph::start(int number) {
     animation = number;
     body->start(number);
@@ -59,7 +63,18 @@ void Psaph::start(int number) {
 
 void Psaph::startWished() { start(world.program.byteAt(NEXT + (uint32_t)(posture + wish * POSTURES))); }
 
+// A lift takes him along; the bridge of one room does only while it moves. A quirk of the original: what it looks at
+// there is something else in the doors and the lava, but not 0 either, so those have him on their floor at once.
+bool Psaph::pulls(const Colour& c) const {
+    if (world.level.name != Level::Armoury || world.roomNumber != 21) return c.kind == Colour::Lift;
+    if (c.kind == Colour::Lift) return c.state != 0;
+    if (c.kind == Colour::Door) return (c.z >> 8 & 0xff) != 0;
+    return c.kind == Colour::DeadlyColour && c.film.size() > 10;
+}
+
 void Psaph::run() {
+    if (world.unhurt || world.healed) life = FULL;
+    world.healed = false;
     if (life > 0) {
         if (life > FULL) life = FULL;
         world.panel->life = std::max((int)((int64_t)life * 2 / ONE), 1);
@@ -119,9 +134,7 @@ void Psaph::run() {
     if (events & SOUND_B)
         world.sound(world.program.shortAt(ANIMATIONS + (uint32_t)(animation * ENTRY + 5)), &body->root, surface, &stepSound_);
 
-    // A lift takes him along; the bridge of one room does only while it moves.
-    const bool bridge = world.level.name == Level::Armoury && world.roomNumber == 21;
-    if (bridge ? c.state != 0 && c.kind == Colour::Lift : c.kind == Colour::Lift) y = c.height;
+    if (pulls(c)) y = c.height;
     if (c.height < y) fall(colour);
     else {
         y = c.height;

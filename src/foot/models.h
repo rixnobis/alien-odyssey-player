@@ -55,6 +55,7 @@ struct Instance {
 
     void start(int number, int from = 0);
     bool atEnd() const;  // all pictures of the animation were shown
+    int length() const;  // how many pictures it has
     // Shows the next picture; starts again after the last one.
     Step step();
     Node* part(const char* name);  // or null

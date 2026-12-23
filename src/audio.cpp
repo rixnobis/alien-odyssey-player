@@ -63,6 +63,38 @@ void Audio::stop(const Sound& s) {
 void Audio::stopSounds() {
     std::lock_guard g(lock_);
     for (Voice& v : voices_) v = {};
+    for (Voice& v : places_) v = {};
+}
+
+void Audio::playAt(int place, const Sound& s, bool loop, float left, float right) {
+    std::lock_guard g(lock_);
+    places_[place] = {s, 0, loop, left, right};
+}
+
+void Audio::moveAt(int place, float left, float right) {
+    std::lock_guard g(lock_);
+    places_[place].left = left;
+    places_[place].right = right;
+}
+
+void Audio::stopAt(int place) {
+    std::lock_guard g(lock_);
+    places_[place] = {};
+}
+
+void Audio::holdAt(int place, bool on) {
+    std::lock_guard g(lock_);
+    places_[place].held = on;
+}
+
+bool Audio::busy(int place) {
+    std::lock_guard g(lock_);
+    return places_[place].hold != nullptr;
+}
+
+void Audio::fadeSounds(float share) {
+    std::lock_guard g(lock_);
+    share_ = share;
 }
 
 void Audio::queueFilm(const std::vector<int16_t>& stereo, int rate) {
@@ -88,32 +120,35 @@ void Audio::pause(bool on) {
     paused_ = on;
 }
 
+void Audio::mix(Voice& v, std::vector<float>& to) {
+    if (!v.hold || v.held) return;
+    const Sample& s = *v.hold;
+    const size_t c = (size_t)s.channels, count = s.px.size() / c;
+    const double step = (double)s.rate / MIX_RATE;
+    for (size_t i = 0; i < to.size(); i += 2, v.pos += step) {
+        size_t k = (size_t)v.pos;
+        if (k >= count) {
+            if (!v.loop) {
+                v = {};
+                return;
+            }
+            v.pos -= (double)count;
+            k = (size_t)v.pos;
+        }
+        float t = (float)(v.pos - (double)k);
+        for (size_t side = 0; side < 2; side++) {
+            float a = s.px[k * c + (side % c)], b = k + 1 < count ? s.px[(k + 1) * c + (side % c)] : a;
+            to[i + side] += (a + (b - a) * t) * (side ? v.right : v.left);
+        }
+    }
+}
+
 void Audio::render(int16_t* out, int n) {
     std::lock_guard g(lock_);
     if (paused_) return;
     std::vector<float> mix((size_t)n * 2, 0.0f);
-    for (Voice& v : voices_) {
-        if (!v.hold) continue;
-        const Sample& s = *v.hold;
-        const size_t c = (size_t)s.channels, count = s.px.size() / c;
-        const double step = (double)s.rate / MIX_RATE;
-        for (int i = 0; i < n; i++, v.pos += step) {
-            size_t k = (size_t)v.pos;
-            if (k >= count) {
-                if (!v.loop) {
-                    v = {};
-                    break;
-                }
-                v.pos -= (double)count;
-                k = (size_t)v.pos;
-            }
-            float t = (float)(v.pos - (double)k);
-            for (size_t side = 0; side < 2; side++) {
-                float a = s.px[k * c + (side % c)], b = k + 1 < count ? s.px[(k + 1) * c + (side % c)] : a;
-                mix[(size_t)i * 2 + side] += a + (b - a) * t;
-            }
-        }
-    }
+    for (Voice& v : voices_) Audio::mix(v, mix);
+    for (Voice& v : places_) Audio::mix(v, mix);
     for (int i = 0; i < n && !film_.empty(); i++) {
         const Block& now = film_.front();
         size_t k = (size_t)filmPos_, count = now.px.size() / 2;
@@ -131,7 +166,7 @@ void Audio::render(int16_t* out, int n) {
         }
         if (film_.empty()) filmPos_ = 0;
     }
-    const float gain = (float)soundVolume_ / 100;
+    const float gain = (float)soundVolume_ / 100 * share_;
     for (size_t i = 0; i < mix.size(); i++) out[i] = (int16_t)std::clamp((int)(mix[i] * gain), -32768, 32767);
     music_.render(out, n);
 }

@@ -27,7 +27,7 @@ struct Colour {
     Fix height = 0;
     int surface = 0;  // what steps sound like, 0 to 4
 
-    // Which of these a colour has depends on its kind (see COLOURS in level.cpp).
+    // Which of these a colour has depends on its kind (see fields() of a Colour in level.cpp).
     int trigger = 0;  // another colour of the room that sets this one off
     int room = 0, colour = 0;  // where a way through leads
     Fix x = 0, z = 0;          // the middle of a door, or one post of a beam
@@ -76,8 +76,8 @@ struct BeamGun {
     Fix life;
 };
 struct HurtBox {
-    Fix x, z, y, range;
-    int state, part;
+    Fix x, z, y;
+    int range, state, part;
 };
 struct DestructBox {
     Fix x, z, y, radius, life;
@@ -169,8 +169,8 @@ struct FloorMine {  // MINE
     int state;
     Fix trigger, fuse, reach, harm;
 };
-struct Window {
-    Fix x1, x2, z1, z2, life;
+struct Window {  // a shot breaks it that goes below x1 or z1, or above x2 or z2; 0 for a side without a window
+    Fix x1, z1, x2, z2, life;
 };
 
 struct Object {
@@ -227,12 +227,15 @@ enum Item : unsigned {
 struct Level {
     enum Name { Commbunk, Armoury, Spaceport };
     static constexpr int ROOMS = 80;
+    static constexpr int LAST_ROOM = 76;  // the last fight
     std::string identifier;
     Name name = Commbunk;
     Player player;
+    Player beforeLastFight;  // as he was when he came into the last room; whoever takes him there sets it
     std::array<std::optional<Room>, ROOMS> rooms;
 
-    // Both give back what is wrong, or nothing.
+    // Gives back what is wrong, or nothing. What was here before goes, unless something is wrong. Numbers of rooms and of
+    // colours are in range afterwards, but a room can be missing.
     std::string read(const Bytes& text);
     std::string write() const;  // the text, as the original writes a saved game
     const char* folder() const;  // "COMMBUNK"

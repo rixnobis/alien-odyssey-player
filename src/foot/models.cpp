@@ -288,9 +288,13 @@ static const Animation* animationOf(const Instance& i) {
     return i.animation >= 0 && (size_t)i.animation < all.size() ? &all[(size_t)i.animation] : nullptr;
 }
 
-bool Instance::atEnd() const {
+int Instance::length() const {
     const Animation* a = animationOf(*this);
-    return frame >= (a ? a->frames : 0);
+    return a ? a->frames : 0;
+}
+
+bool Instance::atEnd() const {
+    return frame >= length();
 }
 
 void Instance::showPart(size_t part) {
@@ -347,6 +351,7 @@ void ModelStore::load(const GameData& d) {
     for (TextureMap& m : readPictures(file, colours)) (m.name == "Palette" ? palette_ : shades_) = std::move(m.px);
     if (palette_.size() < 128 * 3 || shades_.size() < 64 * 256)
         throw std::runtime_error("Not a file of this game: " + colours);
+    for (size_t i = 0; i < 128 * 3; i += 3) std::swap(palette_[i], palette_[i + 2]);  // the file has blue first
 
     for (uint32_t i = 0; i < KINDS; i++) {
         ModelSet& s = *sets_.emplace_back(std::make_unique<ModelSet>());
