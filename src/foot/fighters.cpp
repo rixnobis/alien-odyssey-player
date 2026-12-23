@@ -423,7 +423,7 @@ class BaseLeader : public Walker {
     enum { Rocket = 3, FallDown = 10 };                // wishes
     enum { SHOT = 0x13, SHOTS = 0x16, LOW_SHOTS = 0x17, NEXT_SHOT = 0x19, ROCKET = 0x1c };  // animations
     Node &fist_, &launcher_;
-    bool aims_ = false;  // at the player while he walks
+    bool aims_ = false;  // at the player, though he walks or turns
 
   public:
     BaseLeader(World& w, Fighter& r)
@@ -432,7 +432,8 @@ class BaseLeader : public Walker {
     }
 
   private:
-    void begins() override { aims_ = inSight((Angle)record.sight * 2); }
+    // His gun goes off once more while he falls dead.
+    void begins() override { aims_ = life <= 0 || inSight((Angle)record.sight * 2); }
 
     void atPlayer() override {
         Walker::atPlayer();
