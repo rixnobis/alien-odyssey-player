@@ -11,6 +11,11 @@ constexpr uint32_t code(const char* s) {
 
 int short16(const uint8_t* p) { return (int16_t)(p[0] | p[1] << 8); }
 
+// Four colours, with something added to all at once as in the original: one that gets too large spoils the next.
+uint32_t addToFour(const uint8_t* p, uint8_t base) {
+    return (p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24) + base * 0x01010101u;
+}
+
 }  // namespace
 
 void Mask::read(const uint8_t* p, size_t n) {
@@ -169,11 +174,12 @@ void Film::decodeTiles(const uint8_t* p, const uint8_t* end, bool whole) {
             if (!whole && !(flags[flag >> 3] << (flag & 7) & 0x80)) continue;
             if (index == end) return;
             const uint8_t* t = tiles + *index++ * 4;
+            const uint32_t four = addToFour(t, base_);
             uint8_t* to = &px[(size_t)y * w + x];
-            to[0] = (uint8_t)(t[0] + base_);
-            to[1] = (uint8_t)(t[1] + base_);
-            to[w] = (uint8_t)(t[2] + base_);
-            to[w + 1] = (uint8_t)(t[3] + base_);
+            to[0] = (uint8_t)four;
+            to[1] = (uint8_t)(four >> 8);
+            to[w] = (uint8_t)(four >> 16);
+            to[w + 1] = (uint8_t)(four >> 24);
         }
         flag = (flag + 7) & ~7;  // the flags of a row start on a whole byte
     }
@@ -248,7 +254,10 @@ bool Film::decodeMoves(const uint8_t* p, const uint8_t* end) {
                 }
         } else if (op == 6) {
             if ((size_t)(end - p) < size) return false;
-            for (size_t i = 0; i < size; i++) pic[i] = (uint8_t)(*p++ + base_);
+            for (size_t i = 0; i + 4 <= size; i += 4, p += 4) {
+                const uint32_t four = addToFour(p, base_);
+                for (size_t k = 0; k < 4; k++) pic[i + k] = (uint8_t)(four >> k * 8);
+            }
         } else if (op == 8) {
             for (int y = 0; y + 8 <= h; y += 8)
                 for (int x = 0; x + 8 <= w && p < end; x += 8, p++)
