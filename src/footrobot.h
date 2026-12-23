@@ -69,6 +69,7 @@ class FootRobot {
     bool lower_ = false;  // has to go up with it
     int liftHere() const;
     void toLift();
+    void walkOrRide(const FloorPath::Wanted& wanted, uint32_t into, bool& there);
     bool ride() const;
     bool slime();
     bool heal();
@@ -77,7 +78,7 @@ class FootRobot {
     // Walking
     FloorPath floor_;
     std::vector<Spot> way_;
-    int pathAge_ = 0, noWayUntil_ = 0;
+    int pathAge_ = 0, noWay_ = 0, noWayUntil_ = 0;
     uint32_t into_ = 0;
     std::vector<Spot> bad_;  // where something did not work in this room
     Spot before_;            // some pictures ago
@@ -87,6 +88,11 @@ class FootRobot {
     bool walk(const FloorPath::Wanted& wanted, uint32_t into, bool& there);
     bool walkNear(Spot s, double distance, bool& there);
     void follow();
+    double safeAhead() const;
+    bool deadlyNear(double distance) const;
+    Spot last_;          // in the picture before
+    double moved_ = 0;  // since then
+    bool pressWouldHit() const;
     void turnTo(foot::Angle yaw, int near = 0x400);
     foot::Angle yawTo(Spot s) const;
     int off(foot::Angle yaw) const;

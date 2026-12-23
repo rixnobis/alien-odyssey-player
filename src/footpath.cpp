@@ -87,7 +87,7 @@ void FloorPath::look(foot::World& w, uint32_t into, double radius) {
             };
             for (const Offset& o : body) {
                 const Look& l = around(o);
-                c.stands &= l.walks;
+                c.stands &= l.walks && !l.danger;
                 c.low |= l.low;
                 c.top = std::max(c.top, l.height);
                 if (l.danger) c.cost = 60;

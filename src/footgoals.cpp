@@ -58,9 +58,10 @@ const std::vector<Goal> ARMOURY = {
     go(20), go(21), use({{MIDDLE_MAP}, {SWING_PAGE}, {SWING}}), go(27), go(26), go(22), use({{WEAPON_3}, {UPGRADE}}),
     go(26), go(25), go(24), kill(), take(foot::CARTRIDGE_4), go(25), go(26), go(22), go(23), go(20),
     // Through the rocks to the slime, and with it through the rays
-    go(12), go(11), go(6), go(5), go(4), kill(), shoot(Object::ROCK_FALL), go(2), go(39), go(38), go(37), go(33), go(30),
-    {Goal::Slime}, go(34), go(35), go(36), go(37), go(33), go(40), go(41), kill(), take(foot::CARTRIDGE_5),
-    go(40), go(33), go(37), go(38), go(39), go(2), go(4), go(5), go(6),
+    go(12), go(11), go(6), go(5), go(4), kill(), shoot(Object::ROCK_FALL), go(2), go(39), go(38), go(37),
+    // Over the belts to the slime. Only with it he can stay in the hall with the rays, which has two halves
+    go(36), go(35), go(34), go(30), {Goal::Slime}, go(33), go(40), go(41), go(42), go(43), go(41), kill(),
+    take(foot::CARTRIDGE_5), go(43), go(42), go(41), go(40), go(33), go(37), go(38), go(39), go(2), go(4), go(5), go(6),
     // Under the sea to the reactor
     go(7), go(3), go(9), go(10), go(45), go(46), shoot(Object::TEMP_REG), go(47), go(48), shoot(Object::TEMP_REG), go(47),
     go(46), go(50), shoot(Object::TEMP_REG), go(51), go(52), shoot(Object::TEMP_REG), go(51), go(50), go(54), go(53),

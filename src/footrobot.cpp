@@ -53,6 +53,8 @@ void FootRobot::next() {
     press_ = 0;
     pressed_ = 0;
     presses_ = -1;
+    noWay_ = 0;
+    lower_ = false;
     bad_.clear();
     way_.clear();
     useless_ = 0;
@@ -85,6 +87,8 @@ void FootRobot::frame(World& w, Input& input) {
         bad_.clear();
         still_ = 0;
     }
+    moved_ = apart(last_, here());
+    last_ = here();
     if (w.audioKey->on) return playKey();
     if (++since_ % 10 == 0) {
         news = "at " + std::to_string(room_) + ":" + std::to_string((int)here().x) + "," + std::to_string((int)here().z) + " life " +
@@ -93,6 +97,7 @@ void FootRobot::frame(World& w, Input& input) {
             news += " enemy " + std::to_string(a->type) + " at " + std::to_string(a->x / ONE) + "," +
                     std::to_string(a->z / ONE) + " life " + std::to_string(a->life / ONE);
     }
+    if (std::getenv("BELT") && room_ == 35) std::fprintf(stderr, "%d x %.1f z %.1f frame %d of %d colour %d run %d\n", clock_, here().x, here().z, w.files.frame[5], w.files.frames(5), w.colourAt(me_->x, me_->z), (int)in_->keys[42]);  // DEBUG
     if (goal_ < goals_.size() && pursue(goals_[goal_])) next();
 }
 
@@ -147,25 +152,23 @@ bool FootRobot::go(int room) {
         return false;
     }
     bool there = false;
-    walk([into](Spot, int colour) { return into >> colour & 1; }, into, there);
+    walkOrRide([into](Spot, int colour) { return into >> colour & 1; }, into, there);
     return false;
 }
 
 bool FootRobot::kill() {
-    const Actor* nearest = nullptr;
+    std::vector<const Actor*> alive;
     for (const auto& a : w_->actors())
-        if (a && isFighter(*a) && !(a->flags & Actor::DEAD) && a->life > 0 &&
-            (!nearest || apart(here(), spot(*a)) < apart(here(), spot(*nearest))))
-            nearest = a.get();
-    if (!nearest) return true;
-    const Spot s = spot(*nearest);
+        if (a && isFighter(*a) && !(a->flags & Actor::DEAD) && a->life > 0) alive.push_back(a.get());
+    if (alive.empty()) return true;
     bool there = false;
     walk([&](Spot at, int) {
-        const double d = apart(at, s);
-        return d > 60 && d < FIGHTS - 50 && w_->sees(fixed(at.x), fixed(at.z), nearest->x, nearest->z);
+        return std::ranges::any_of(alive, [&](const Actor* a) {
+            const double d = apart(at, spot(*a));
+            return d > 60 && d < FIGHTS - 50 && w_->sees(fixed(at.x), fixed(at.z), a->x, a->z);
+        });
     }, 0, there);
-    if (there) turnTo(yawTo(s));
-    return false;
+    return noWay_ > 2;  // somebody can be behind a wall
 }
 
 bool FootRobot::take(int item) {
@@ -241,23 +244,30 @@ bool FootRobot::switches() {
     if (!t) return true;
     if (press_ > 2) press_ = 0;
     // The first one is up on a gallery; from there he can jump down to the others, which has to be quick.
-    if (press_ == 0 && ride()) {
-        lower_ = false;
-        return false;
-    }
-    if (lower_) return toLift(), false;
     const auto& s = t->spot[press_];
     bool there = false;
-    if (!walkNear(spot(s.x, s.z), units(s.radius) + 7, there)) {
-        lower_ = true;
-        press_ = 0;
-        noWayUntil_ = 0;
-    }
+    const Spot at = spot(s.x, s.z);
+    walkOrRide([&](Spot b, int) { return apart(b, at) < units(s.radius) + 7; }, 0, there);
+    if (lower_) press_ = 0;
     if (apart(here(), spot(s.x, s.z)) < units(s.radius) + 9.5) {
         press(USE);
         press_++;
     }
     return false;
+}
+
+// As walk(), but with the lift of this room when there is no other way.
+void FootRobot::walkOrRide(const FloorPath::Wanted& wanted, uint32_t into, bool& there) {
+    there = false;
+    if (ride()) {
+        lower_ = false;
+        return;
+    }
+    if (!lower_ && !walk(wanted, into, there) && clock_ + 10 == noWayUntil_ && liftHere() >= 0) {
+        lower_ = true;
+        noWayUntil_ = 0;
+    }
+    if (lower_) toLift();
 }
 
 // The lift that only goes up and down in this room.
@@ -340,6 +350,7 @@ bool FootRobot::walk(const FloorPath::Wanted& wanted, uint32_t into, bool& there
             if ((found = floor_.find(here(), wanted, way_))) break;
         }
         pathAge_ = 0;
+        noWay_ = found ? 0 : noWay_ + 1;
         if (!found) {
             noWayUntil_ = clock_ + 10;  // looking everywhere takes long
             if (since_ % 100 == 99) news = "no way from " + std::to_string((int)here().x) + "," + std::to_string((int)here().z);
@@ -373,6 +384,7 @@ void FootRobot::follow() {
         if (shakeTo_) press(shakeTo_ == 1 ? LEFT : RIGHT);
         return;
     }
+    if (pressWouldHit()) return;
     while (way_.size() > 1 && apart(here(), way_[0]) < 6) way_.erase(way_.begin());
     if (way_.empty()) return;
     size_t to = 0;
@@ -383,8 +395,48 @@ void FootRobot::follow() {
     bool low = floor_.low(here());
     for (size_t i = 0; i < way_.size() && apart(here(), way_[i]) < 30; i++) low |= floor_.low(way_[i]);
     if (low) press(CROUCH);
-    if (o < 0x2800) press(FORWARD);
-    if (o < 0x1800 && apart(here(), s) > 40 && !low) press(RUN);
+    const double safe = safeAhead();
+    if (o < (safe < 45 ? 0x900 : 0x2800)) press(FORWARD);
+    if (o < 0x1800 && apart(here(), s) > 40 && !low && !deadlyNear(100)) press(RUN);
+}
+
+bool FootRobot::deadlyNear(double distance) const {
+    for (double d = 10; d <= distance; d += 10)
+        for (int a = 0; a < 16; a++)
+            if (w_->floorAt(fixed(here().x + d * units(sine((Angle)(a << 12)))), fixed(here().z + d * units(cosine((Angle)(a << 12))))).kind == Colour::DeadlyColour)
+                return true;
+    return false;
+}
+
+// How far he can go on the way he looks until something kills him.
+double FootRobot::safeAhead() const {
+    constexpr double FAR = 100;
+    const double dx = units(sine(me_->yaw)), dz = -units(cosine(me_->yaw));
+    for (double d = 0; d < FAR; d += 6)
+        for (double side : {-10.0, 0.0, 10.0})
+            if (w_->floorAt(fixed(here().x + dx * d - dz * side), fixed(here().z + dz * d + dx * side)).kind == Colour::DeadlyColour)
+                return d;
+    return FAR;
+}
+
+// On a conveyor that takes him under a press: whether it would come down on him if he walked on now. While he stands he
+// gets there later.
+bool FootRobot::pressWouldHit() const {
+    constexpr double STEP = 13.9;       // walking along with it, in a picture
+    constexpr int CYCLE = 24, DOWN = 3;  // pictures; so long it is down
+    constexpr double SECOND = 1615;      // from here on it is the other one
+    auto kind = [&](double x) { return w_->floorAt(fixed(x), me_->z).kind; };
+    const double x = here().x;
+    if (kind(x) != Colour::Conveyor || w_->files.frames(5) != CYCLE) return false;
+    double from = x;
+    while (from < x + 800 && kind(from) == Colour::Conveyor) from += 4;
+    if (kind(from) != Colour::Press) return false;
+    double to = from;
+    while (kind(to) == Colour::Press) to += 4;
+    const int down = from < SECOND ? 3 : 8;
+    for (int t = (int)((from - x) / STEP) - 2; t <= (int)((to - x) / STEP) + 3; t++)
+        if (const int f = (w_->files.frame[5] + t + CYCLE) % CYCLE; f >= down && f < down + DOWN) return true;
+    return false;
 }
 
 // ---- shooting ----
@@ -412,7 +464,8 @@ bool FootRobot::draw() {
 
 void FootRobot::fight(const Actor& a) {
     if (!draw()) return;
-    turnTo(yawTo(spot(a)));
+    // A step that has begun goes on, so he must not turn in it beside something deadly.
+    if (moved_ < 1 || !deadlyNear(80)) turnTo(yawTo(spot(a)));
     press(FIRE);
     way_.clear();
 }
