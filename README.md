@@ -28,7 +28,7 @@ the original's sight leaves a few points standing at the lower edge of the windo
 
 The parts on foot were compared room by room: every room of both levels with everything in it, on both difficulties, with
 random keys, 210 runs and 132 000 pictures. The game went the same way in all of them. Of the pictures 13 are not the
-same, each by one point, not counting two places that lie in the dark: there the original shows left-over pieces of the
+same, each by one point, not counting a place that lies in the dark: there the original shows left-over pieces of the
 last room and this player shows black. Terminals, doors with a tune, the truck ride and saved games were compared too.
 
 Text and subtitles come in the six languages of the disc: English, Dutch, German, French, Spanish and Italian.
