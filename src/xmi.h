@@ -21,7 +21,7 @@ struct MusicSynth {
     virtual void installTimbre(uint8_t, uint8_t) {}
 };
 
-// Resets the synth and sends it what AIL sends when it opens a driver (FOREST 34ba0). Channel state then lives in the synth and passes from tune
+// Resets the synth and sends it what AIL sends when it opens a driver. Channel state then lives in the synth and passes from tune
 // to tune, as in the game.
 void openSynth(MusicSynth& synth);
 
@@ -59,7 +59,7 @@ class XmiSequencer {
     Status status() const { return status_; }
     bool done() const { return status_ == Status::Done; }
 
-    // Controller 119 (channel, value). 3DGAME changes its music at these: see the music section.
+    // Controller 119 (channel, value). The on-foot parts change their music at these.
     std::function<void(int, int)> onTrigger;
 
     // One service of AIL's timer, 120 times per second.
