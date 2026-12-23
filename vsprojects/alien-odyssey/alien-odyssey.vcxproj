@@ -45,6 +45,8 @@
     <ClInclude Include="..\..\src\foot\walker.h" />
     <ClInclude Include="..\..\src\foot\weapons.h" />
     <ClInclude Include="..\..\src\foot\world.h" />
+    <ClInclude Include="..\..\src\footpath.h" />
+    <ClInclude Include="..\..\src\footrobot.h" />
     <ClInclude Include="..\..\src\forest.h" />
     <ClInclude Include="..\..\src\host.h" />
     <ClInclude Include="..\..\src\menu.h" />
@@ -97,6 +99,9 @@
     <ClCompile Include="..\..\src\foot\walker.cpp" />
     <ClCompile Include="..\..\src\foot\weapons.cpp" />
     <ClCompile Include="..\..\src\foot\world.cpp" />
+    <ClCompile Include="..\..\src\footgoals.cpp" />
+    <ClCompile Include="..\..\src\footpath.cpp" />
+    <ClCompile Include="..\..\src\footrobot.cpp" />
     <ClCompile Include="..\..\src\forest.cpp" />
     <ClCompile Include="..\..\src\host.cpp" />
     <ClCompile Include="..\..\src\main.cpp" />
