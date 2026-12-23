@@ -20,6 +20,29 @@ bool loadSprites(const GameData& d, const std::string& name, std::vector<Sprite>
     return true;
 }
 
+// Big-endian chunk sizes, a palette, and rows of bytes packed in runs.
+void readLbm(const Bytes& b, Canvas& picture, Palette& colours) {
+    auto big = [&](size_t o) { return o + 4 <= b.size() ? (uint32_t)b[o] << 24 | b[o + 1] << 16 | b[o + 2] << 8 | b[o + 3] : 0u; };
+    picture.resize(Screen::W, Screen::H);
+    for (size_t o = 12; o + 8 <= b.size();) {
+        const std::string kind(b.begin() + (long)o, b.begin() + (long)o + 4);
+        const size_t size = big(o + 4), end = std::min(b.size(), o + 8 + size);
+        size_t p = o + 8, to = 0;
+        if (kind == "CMAP")
+            for (; p < end && to < colours.size(); to++) colours[to] = b[p++] >> 2;
+        while (kind == "BODY" && p < end && to < picture.px.size()) {
+            const int n = (int8_t)b[p++];
+            if (n >= 0) {
+                for (int i = 0; i <= n && p < end && to < picture.px.size(); i++) picture.px[to++] = b[p++];
+            } else if (n != -128 && p < end) {
+                for (int i = 0; i <= -n && to < picture.px.size(); i++) picture.px[to++] = b[p];
+                p++;
+            }
+        }
+        o += 8 + size + (size & 1);
+    }
+}
+
 bool Shade::load(const GameData& d, const std::string& name) {
     Bytes b;
     if (!d.load(name, b) || b.size() != table_.size()) return false;

@@ -139,6 +139,8 @@ class World {
         return true;
     }
     void forgetKeys() { keys_.fill(Up); }  // as if all were let go
+    int lastTyped() const;                 // a key that is down, or 0
+    const Input& input() const { return input_; }  // of this picture, for the mouse
 
     // ---- what is heard (sound.cpp) ----
     struct Sound {
@@ -190,6 +192,18 @@ class World {
     bool toPrison = false;  // the cage was opened: the last fight
     bool terminal = false;  // the player uses a terminal: a screen of its own
     bool truck = false;     // the last ride of the first level
+    bool truckWon = false;
+
+    // ---- what was typed (cheats.cpp) ----
+    bool cheats = false;     // they are allowed
+    bool unhurt = false;     // the player's life stays full
+    bool healed = false;     // it becomes full once
+    bool mildFilms = false;  // a few deaths have another film, which shows less
+
+    // ---- from the menu (panel.cpp) ----
+    std::string saveFolder;  // where saved games are; without one there are none
+    std::function<void(bool subtitles)> keepSettings;  // writes them down; the volumes are those of the host
+    std::string loadThis;    // a saved game was chosen: what to go on with after picture() gave back false
 
     void begin();  // after the level was read
 
@@ -199,6 +213,7 @@ class World {
   private:
     enum KeyState : uint8_t { Up, Down, Eaten };
     std::array<KeyState, 128> keys_{};
+    Input input_;
     std::array<std::unique_ptr<Actor>, ACTORS> actors_;
     std::vector<std::unique_ptr<Actor>> gone_;  // removed in this turn
     size_t firstPlace_ = 0;

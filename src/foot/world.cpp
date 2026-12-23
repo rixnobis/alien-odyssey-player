@@ -144,9 +144,15 @@ void World::lookFrom(int views) {
 // ---- one picture ----
 
 void World::readKeys() {
-    const Input in = host.input();
+    input_ = host.input();
     for (size_t i = 0; i < keys_.size(); i++)
-        keys_[i] = !in.keys[i] ? Up : keys_[i] == Eaten ? Eaten : Down;
+        keys_[i] = !input_.keys[i] ? Up : keys_[i] == Eaten ? Eaten : Down;
+}
+
+int World::lastTyped() const {
+    for (size_t i = 1; i < keys_.size(); i++)
+        if (keys_[i] != Up) return (int)i;
+    return 0;
 }
 
 bool World::key(Key k) const { return typed(program.at(KEY_NUMBERS, k)); }
