@@ -26,6 +26,10 @@ class Mask {
     int at(int x, int y) const;  // the kind of the last shape there, or -1
 };
 
+// The 4 bit sound of the game, in blocks of 32 samples for each channel. `history` has the last two samples of each
+// channel and goes on from call to call; a sound starts with zeros.
+void unpackSound(const uint8_t* p, size_t blocks, int channels, int (&history)[2][2], std::vector<int16_t>& out);
+
 class Film {
   public:
     // `swapHalves`: every new palette goes into the half of the palette that the pictures before it do not use. Colour
@@ -34,16 +38,22 @@ class Film {
     bool open(const GameData& d, const std::string& name, bool swapHalves = false);
     void close();
     bool isOpen() const { return !file_.empty(); }
+    // Before the first picture: goes on from what another film left. The colours have 8 bits; `half` is added to the
+    // number of each colour.
+    void follow(const std::vector<uint8_t>& picture, const Palette& colours8, uint8_t half);
+    uint8_t half() const { return base_; }
 
     // Goes to the next picture. False at the end.
     bool next();
     uint32_t nextTime() const { return nextTime_; }  // of the picture next() would show, or the end of the film
     uint32_t length() const { return length_; }
     bool hasPictures() const { return pictures_; }
+    bool atEnd() const { return !more_; }  // there is no picture after this one
 
     int frame = -1, frames = 0, w = 0, h = 0;
     std::vector<uint8_t> px;
     Palette palette{};
+    Palette palette8{};  // the same with all 8 bits
     bool newPalette = false;
     Mask mask;
     std::vector<int16_t> sound;  // what came with this picture, in stereo
@@ -61,7 +71,7 @@ class Film {
     uint8_t base_ = 0;  // added to every colour
     bool swap_ = false;
     int palettes_ = 0;
-    bool pictures_ = false;
+    bool pictures_ = false, more_ = false;
     int history_[2][2] = {};
 
     void peek();

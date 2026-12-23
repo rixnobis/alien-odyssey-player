@@ -10,6 +10,7 @@
 #include "level.h"
 #include "models.h"
 #include "roomfiles.h"
+#include "sound.h"
 
 namespace foot {
 
@@ -128,26 +129,59 @@ class World {
     // ---- input ----
     bool key(Key k) const { return keys_[k] == Down; }
     void eat(Key k) { if (keys_[k] == Down) keys_[k] = Eaten; }  // counts as up until it was let go
+    bool held(Key k) const { return keys_[k] != Up; }              // eaten or not
 
     // ---- what is heard (sound.cpp) ----
     struct Sound {
         int id = 0;
     };
-    // `n` as in the original's calls: under 13 the surface decides which one it is, from 0x88 on it is a line that is
-    // spoken, with its subtitle. `at`: what it comes from, or null for the middle.
+    // `n` as in the original's calls: under 0x13 the surface decides which one it is, from 0x88 on it is a line that is
+    // spoken, with its subtitle; -1 is none. `at`: what it comes from, or null for the middle. What the handle had is
+    // stopped first.
     void sound(int n, const Node* at = nullptr, int surface = 0, Sound* handle = nullptr, bool loop = false);
-    void stopSound(Sound& handle);
+    void soundAt(int n, const Vector& place, int surface = 0, Sound* handle = nullptr, bool loop = false);
+    void stopSound(const Sound& handle);
+    void moveSound(const Sound& handle, Hearing h);  // of one that is on
+    Hearing hear(const Vector& place) const;         // from the camera that is on
     void sayOnce(int flag, int n);  // a line that is spoken only the first time
     void sayGotcha();               // sometimes, when an enemy dies
+
+    void openSounds();   // once the program is there; throws std::runtime_error when a file is missing
+    void closeSounds();  // at the end
+    void stopSounds();   // all of them, the room's too
+    void soundsAtFullVolume();
+    void holdSounds(bool on);  // for the menu: all but the room's
+    void holdLoops(bool on);   // for the terminal
+    // The background sound of the room. The first is for enterRoom(), when roomNumber is the new one and `view` -1,
+    // before the actors come. The second is for each change of the view, the third for when a regulator was destroyed.
+    void startRoomSound(bool otherRoom);
+    void setRoomSound();
+    void changeReactorSound();
+
     enum Tune { FilmTune = 0, CommbunkTune = 1, CountdownTune = 2, ArmouryFilmTune = 3, ArmouryTune = 4 };
     void playTune(int number);
+    void playLevelTune();  // the one that belongs here; not while a film has its own
+    void stopTune();
+    void chooseTunePart();       // each picture, before it is drawn
+    void escapeTune(int part);   // the countdown is over: -2 the truck, -3 dead, -4 away
+    bool atTerminal = false;
+
+    // On each picture of a room, after everything else. `colours`: another palette than that of the rooms.
+    void drawSubtitle(Canvas& c, const uint8_t* colours = nullptr);
+    // What somebody says about a room. `drawn`: with each picture of it, after drawSubtitle(); else after a fade.
+    void roomSpeech(bool drawn);
 
     // ---- films and fades (films.cpp) ----
     using Then = std::function<void()>;
-    enum FilmFlag { NO_FADE_OUT = 1, KEEP_PALETTE = 2, ONE_HALF = 4, NO_SKIP = 8, STOP_SOUNDS = 0x10, DROP_LATE = 0x20 };
+    // DROP_LATE is for slow computers; there is nothing to do for it here.
+    enum FilmFlag { NO_FADE_OUT = 1, KEEP_PALETTE = 2, ONE_HALF = 4, NO_SKIP = 8, HOLD_SOUNDS = 0x10, DROP_LATE = 0x20 };
     void playFilms(const std::string& tab, Then then, int how);  // GRAPHICS/LEVEL/*.TAB; everything stands still
     void fadeIn(Then then = {}, bool sound = false);
     void fadeOut(Then then, bool sound);
+    // What to show while `paused`, 320x200: the film with its subtitle. Leaves the picture as it is when the last thing
+    // that was drawn was a room.
+    void drawFilm(Canvas& c);
+    FilmShow films;
 
     // ---- effects (effects.cpp) ----
     Node* effect(Models kind, int animation);  // plays once; the caller puts it in its place
@@ -173,6 +207,22 @@ class World {
     int viewDrawn_ = -1;
     std::vector<uint16_t> depth_;
     void draw();
+
+    // sound.cpp
+    Heard heard_;
+    ::Sound sampleOf(int number);
+    size_t bankOf(int number) const;
+    int start(const ::Sound& s, bool loop, Hearing h, bool spoken, bool stays);
+    void play(int n, int surface, Sound* handle, bool loop, const Vector* place);
+    ::Sound reactorSound() const;
+    int destroyedRegulators() const;
+    int commbunkPart(int part, int wanted);
+    int armouryPart(int part) const;
+    int countdownPart();
+    int partOf(int tune, int part, int wanted);
+    void pickTune(int number);
+    void startTune();
+    friend class FilmActor;
 };
 
 }  // namespace foot

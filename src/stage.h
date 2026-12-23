@@ -79,6 +79,9 @@ class Stage {
 
     void quietSounds();
 
+    // A subtitle: lines in the middle of a black strip. `bottom` is under the last line.
+    void drawStrip(Canvas& c, const std::string& text, int bottom, uint8_t white) const;
+
   private:
     std::vector<std::string> lines_;
     struct Subtitles {

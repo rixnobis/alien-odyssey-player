@@ -167,13 +167,16 @@ void Stage::drawSubtitle(Subtitles& s, Canvas& c, int number, uint8_t white) {
     }
     if (s.left == 0) return;
     s.left--;
-    int widest = 0, y = c.h - 5;
-    std::vector<std::string_view> lines = small.wrap(s.text, 280);
+    drawStrip(c, s.text, c.h - 5, s.white);
+}
+
+void Stage::drawStrip(Canvas& c, const std::string& text, int bottom, uint8_t white) const {
+    std::vector<std::string_view> lines = small.wrap(text, 280);
+    int widest = 0, y = bottom - (int)lines.size() * small.line;
     for (std::string_view l : lines) widest = std::max(widest, small.width(l));
-    y -= (int)lines.size() * small.line;
-    for (int j = y - 2; j < c.h - 3; j++) std::fill_n(&c.at(c.w / 2 - widest / 2 - 2, j), widest + 4, (uint8_t)0);
+    for (int j = y - 2; j < bottom + 2; j++) std::fill_n(&c.at(c.w / 2 - widest / 2 - 2, j), widest + 4, (uint8_t)0);
     for (std::string_view l : lines) {
-        drawText(c, small, l, c.w / 2, y, Align::Centre, s.white, shade, Shade::SOLID);
+        drawText(c, small, l, c.w / 2, y, Align::Centre, white, shade, Shade::SOLID);
         y += small.line;
     }
 }

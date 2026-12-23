@@ -39,7 +39,10 @@ int Mask::at(int x, int y) const {
 bool Film::open(const GameData& d, const std::string& name, bool swapHalves) {
     close();
     swap_ = swapHalves;
-    if (swap_) std::fill_n(&palette[SPARE * 3], 3, (uint8_t)63);
+    if (swap_) {
+        std::fill_n(&palette[SPARE * 3], 3, (uint8_t)63);
+        std::fill_n(&palette8[SPARE * 3], 3, (uint8_t)255);
+    }
     if (!d.load(name, file_) || u32at(file_, 0) != code("BRPP")) {
         close();
         return false;
@@ -81,13 +84,26 @@ bool Film::open(const GameData& d, const std::string& name, bool swapHalves) {
 
 void Film::close() { *this = {}; }
 
+void Film::follow(const std::vector<uint8_t>& picture, const Palette& colours8, uint8_t half) {
+    if (picture.size() == px.size()) px = picture;
+    palette8 = colours8;
+    if (swap_) {
+        std::fill_n(&palette8[0], 3, (uint8_t)0);
+        std::fill_n(&palette8[SPARE * 3], 3, (uint8_t)255);
+    }
+    for (size_t i = 0; i < palette.size(); i++) palette[i] = palette8[i] >> 2;
+    base_ = half;
+}
+
 void Film::peek() {
     for (size_t i = videoAt_; i < video_.size(); i++)
         if (u32at(file_, video_[i].at) != code("PAL8")) {
             nextTime_ = video_[i].time;
+            more_ = true;
             return;
         }
     nextTime_ = length_;
+    more_ = false;
 }
 
 bool Film::next() {
@@ -120,7 +136,7 @@ bool Film::decode(const Block& b) {
         if (swap_ && palettes_++ > 0) base_ ^= SPARE;
         size_t first = u16at(file_, b.at + 4) + base_, count = u16at(file_, b.at + 6);
         for (size_t i = 0; i < count * 3 && first * 3 + i < palette.size() && p + 4 + i < end; i++)
-            palette[first * 3 + i] = p[4 + i] >> 2;
+            palette[first * 3 + i] = (palette8[first * 3 + i] = p[4 + i]) >> 2;
         newPalette = true;
         return false;
     }
@@ -242,17 +258,21 @@ bool Film::decodeMoves(const uint8_t* p, const uint8_t* end) {
     return false;
 }
 
-// Each frame has 32 samples of the left side, then of the right one. A side starts with a byte: the shift in its high
-// half, and in bit 2 whether the next sample is guessed from the last one or from the line through the last two.
 void Film::decodeSound(const Block& b) {
     if (b.size < 20) return;
     rate = (int)u16at(file_, b.at + 12);
-    const uint8_t* p = &file_[b.at + 20];
-    size_t n = std::min<size_t>(u32at(file_, b.at), (b.size - 20) / 34), at = sound.size();
-    sound.resize(at + n * 64);
-    for (; n > 0; n--, at += 64) {
-        for (size_t side = 0; side < 2; side++) {
-            int head = *p++, shift = (head >> 4) + 2, *h = history_[side];
+    unpackSound(&file_[b.at + 20], std::min<size_t>(u32at(file_, b.at), (b.size - 20) / 34), 2, history_, sound);
+}
+
+// A block starts with a byte: the shift in its high half, and in bit 2 whether the next sample is guessed from the last
+// one or from the line through the last two.
+void unpackSound(const uint8_t* p, size_t blocks, int channels, int (&history)[2][2], std::vector<int16_t>& out) {
+    const size_t sides = (size_t)channels;
+    size_t at = out.size();
+    out.resize(at + blocks * 32 * sides);
+    for (; blocks > 0; blocks--, at += 32 * sides) {
+        for (size_t side = 0; side < sides; side++) {
+            int head = *p++, shift = (head >> 4) + 2, *h = history[side];
             for (size_t i = 0; i < 32; i++) {
                 int nibble = i & 1 ? *p++ & 15 : *p >> 4;
                 uint32_t step = (uint32_t)((int8_t)(nibble << 4)) << shift;
@@ -263,7 +283,7 @@ void Film::decodeSound(const Block& b) {
                 }
                 h[1] = h[0];
                 h[0] = (int16_t)((int32_t)sum >> 6);
-                sound[at + i * 2 + side] = (int16_t)h[0];
+                out[at + i * sides + side] = (int16_t)h[0];
             }
         }
     }
