@@ -197,6 +197,7 @@ class World {
 
     // On each picture of a room, over everything else. `colours`: another palette than that of the rooms.
     void drawSubtitle(Canvas& c, const uint8_t* colours = nullptr);
+    void forgetSubtitle() { heard_.left = 0; }  // of a line that is said
     void giveHints() { giveHints(true); }  // spoken ones that some rooms have; with each picture, after drawSubtitle()
 
     // ---- films and fades (films.cpp) ----

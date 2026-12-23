@@ -1,6 +1,7 @@
 #include "panel.h"
 
 #include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 
@@ -258,7 +259,16 @@ std::string Panel::fileName(int number) {
     return name;
 }
 
-std::string Panel::path(int number) const { return world_.saveFolder + "/" + fileName(number); }
+// Written as GAME00.SCT; the original writes game00.sct, which a copy from DOS may have kept.
+std::string Panel::path(int number) const {
+    const std::string name = world_.saveFolder + "/" + fileName(number);
+    std::string lower = fileName(number);
+    for (char& c : lower) c = (char)std::tolower((unsigned char)c);
+    std::error_code none;
+    return std::filesystem::exists(name, none) || !std::filesystem::exists(world_.saveFolder + "/" + lower, none)
+               ? name
+               : world_.saveFolder + "/" + lower;
+}
 
 // The words after IDENTIFIER, in quotes. A backslash takes the next character as it is.
 std::string Panel::nameIn(const Bytes& text) {
@@ -383,6 +393,7 @@ void Panel::chooseSlot() {
         step_ = Typing;
     } else {
         world_.loadThis = path(slot_);
+        world_.forgetSubtitle();
         world_.player.result = 2;
         slots_ = NoSlots;
         slotsOpened_ = false;

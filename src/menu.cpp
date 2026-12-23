@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <filesystem>
 #include <fstream>
 #include <stdexcept>
 #include <utility>
@@ -38,10 +39,13 @@ void Menu::loadBackground(const std::string& name) {
 
 std::string Menu::words(uint32_t table) const { return program.text((uint32_t)program.at(table, settings.language)); }
 
+// Written as GAME00.SCT; the original writes game00.sct, which a copy from DOS may have kept.
 std::string Menu::savedGame(int slot) const {
-    std::string name = "GAME00.SCT";
-    name[5] = (char)('0' + slot);
-    return saveFolder + "/" + name;
+    std::string name = "GAME00.SCT", lower = "game00.sct";
+    name[5] = lower[5] = (char)('0' + slot);
+    std::error_code none;
+    const bool upper = std::filesystem::exists(saveFolder + "/" + name, none);
+    return saveFolder + "/" + (upper || !std::filesystem::exists(saveFolder + "/" + lower, none) ? name : lower);
 }
 
 // For each saved game the name the player gave it, the words after IDENTIFIER in quotes.
