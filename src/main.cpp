@@ -1,0 +1,401 @@
+// Alien Odyssey player. Without an action it opens a window with a launcher; see usage() for the rest.
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <stdexcept>
+#include <string>
+
+#include "forest.h"
+#include "imgui.h"
+#include "robot.h"
+
+#ifdef _WIN32
+#include <io.h>
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
+
+namespace {
+
+void usage(const char* self) {
+    std::fprintf(stderr,
+                 "usage: %s [--gamedata <folder or disc image>]... [action] [options]\n"
+                 "actions\n"
+                 "  (none)               open the launcher\n"
+                 "  --forest             the chase through the forest, with its opening and closing videos\n"
+                 "  --video <file>       one video, such as FOREST/VIDEO/FA01.BRP\n"
+                 "  --selftest           check what can be checked without the game\n"
+                 "  --files              print what was found\n"
+                 "options\n"
+                 "  --expert             the harder of the two settings\n"
+                 "  --language <0-5>     English, Dutch, German, French, Spanish, Italian\n"
+                 "  --no-intro           start with the chase itself\n"
+                 "  --seed <number>      of the game's random numbers\n"
+                 "  --auto               no window: the player plays by itself\n"
+                 "  --frames <number>    with --auto, stop after so many pictures\n"
+                 "  --lose               with --auto, never fire\n"
+                 "  --unhurt             with --auto, nobody of ours can die\n"
+                 "  --watch              with --auto, see every video to its end\n"
+                 "  --record <folder>    with --auto, save the pictures and the sound\n"
+                 "  --every <number>     with --record, save only one picture in so many\n",
+                 self);
+}
+
+// Runs on the build machines, which have no game files.
+bool selfTest() {
+    int bad = 0;
+    auto check = [&](const char* what, bool ok) {
+        std::printf("%-40s %s\n", what, ok ? "ok" : "FAILED");
+        bad += !ok;
+    };
+    auto bytes = [](const char* s) { return Bytes(s, s + std::strlen(s)); };
+    Script s;
+    check("script", s.load(bytes("* a comment\nlimit ally 35\nlabel here\nrandom 2 19 33\ngoto here\nend\n")).empty() &&
+                        s.commands.size() == 5 && s.commands[0].op == Script::Limit && s.commands[0].at(0) == 2 &&
+                        s.commands[1].arg == std::vector<int>{19, 33} && s.commands[2].at(0) == 1);
+    check("script with a mistake", !s.load(bytes("limit nobody 35\n")).empty());
+
+    Canvas c;
+    c.resize(8, 8);
+    Sprite p{2, 2, {1, 0, 2, 3}};
+    c.draw(p, 0, 0);
+    c.draw(p, 7, 7);
+    check("sprites", c.at(0, 0) == 1 && c.at(1, 0) == 0 && c.at(1, 1) == 3 && c.at(7, 7) == 1);
+
+    const uint8_t mask[] = {1, 0, 0, 0, 2, 0, 0, 0, 10, 0, 20, 0, 8, 0, 1, 0, 0, 0, 0, 0, 0x81};
+    Mask m;
+    m.read(mask, sizeof mask);
+    check("targets", m.at(10, 20) == 2 && m.at(11, 20) == -1 && m.at(17, 20) == 2 && m.at(18, 20) == -1);
+
+    Palette from{}, to{};
+    to.fill(63);
+    Fader f;
+    f.start(from, to);
+    int steps = 0;
+    while (f.step(from)) steps++;
+    check("fades", steps == 8 && from == to);
+    return bad == 0;
+}
+
+struct Saved : Settings {
+    std::vector<std::string> folders;
+    int sound = 100, music = 100;
+    bool squarePixels = false;
+
+    void load(const std::string& path) {
+        std::ifstream in(path);
+        for (std::string key, value; in >> key && std::getline(in >> std::ws, value);) {
+            int n = std::atoi(value.c_str());
+            if (key == "folder") folders.push_back(value);
+            if (key == "sound") sound = std::clamp(n, 0, 100);
+            if (key == "music") music = std::clamp(n, 0, 100);
+            if (key == "square-pixels") squarePixels = n != 0;
+            if (key == "language") language = std::clamp(n, 0, LANGUAGES - 1);
+            if (key == "expert") hard = n != 0;
+        }
+    }
+
+    void save(const std::string& path) const {
+        std::ofstream out(path);
+        for (const std::string& f : folders) out << "folder " << f << "\n";
+        out << "sound " << sound << "\nmusic " << music << "\nsquare-pixels " << squarePixels << "\nlanguage "
+            << language << "\nexpert " << hard << "\n";
+    }
+};
+
+class Player {
+  public:
+    Player() : host(data, audio) {}
+
+    GameData data;
+    Audio audio;
+    Host host;
+    Saved settings;
+    Forest* forest = nullptr;
+
+    void save() {
+        settings.sound = host.soundVolume;
+        settings.music = host.musicVolume;
+        settings.squarePixels = host.squarePixels;
+        if (!settingsPath_.empty()) settings.save(settingsPath_);
+    }
+
+    void apply() {
+        host.soundVolume = settings.sound;
+        host.musicVolume = settings.music;
+        host.squarePixels = settings.squarePixels;
+        host.applyVolumes();
+    }
+
+    bool window() {
+        if (!host.openWindow()) return false;
+        if (!audio.openDevice()) SDL_Log("no sound: %s", SDL_GetError());
+        if (char* dir = SDL_GetPrefPath("rixnobis", "alien-odyssey-player")) {
+            settingsPath_ = std::string(dir) + "settings.txt";
+            SDL_free(dir);
+            settings.load(settingsPath_);
+            if (!data.any())
+                for (const std::string& f : settings.folders) addFolder(f);
+        }
+        host.menus = [this] { menus(); };
+        host.panels = [this] { panels(); };
+        return true;
+    }
+
+    // Folders given in the launcher are remembered, those on the command line are not.
+    void addFolder(const std::string& path, bool remember = false) {
+        if (!data.addRoot(path)) {
+            message_ = "No Alien Odyssey files in " + path;
+            return;
+        }
+        message_.clear();
+        if (remember && std::ranges::find(settings.folders, path) == settings.folders.end()) {
+            settings.folders.push_back(path);
+            save();
+        }
+    }
+
+    bool ready() const { return data.exists(Forest::PROGRAM); }
+
+    Outcome playForest(bool intro, bool cannotLose = false) {
+        Forest f(host, settings);
+        f.cannotLose = cannotLose;
+        struct Shown {
+            Forest*& p;
+            Shown(Forest*& p, Forest* f) : p(p) { p = f; }
+            ~Shown() { p = nullptr; }
+        } shown(forest, &f);
+        Outcome o = f.run(intro);
+        static constexpr const char* NAMES[] = {"won", "lost", "left"};
+        std::printf("forest: %s, damage %d of %d, ally %d of %d, %d sequences to go\n", NAMES[(int)o], f.damage,
+                    f.damageLimit, f.hits[Forest::Ally], f.limits[Forest::Ally], f.sequencesLeft);
+        return o;
+    }
+
+    void playVideo(const std::string& name) {
+        Stage s(host, settings);
+        s.needFont("GLOBAL/FONT2.BIN");
+        s.needShade("FOREST/DATA/TRANSPAR.BIN");
+        s.needText("FOREST/DATA/FOREST.TXT");
+        s.playFilm(name, false);
+    }
+
+    // The launcher: draws until something is picked, runs it, and comes back.
+    void shell() {
+        for (;;) {
+            try {
+                host.drawIdle();
+                if (std::function<void()> job = std::move(job_)) {
+                    job_ = nullptr;
+                    message_.clear();
+                    host.reset();
+                    host.scr = {};
+                    job();
+                    host.reset();
+                }
+            } catch (Leave) {
+                host.reset();
+                save();
+            } catch (const std::runtime_error& e) {
+                host.reset();
+                message_ = e.what();
+                std::fprintf(stderr, "%s\n", e.what());
+            }
+        }
+    }
+
+  private:
+    std::string settingsPath_, message_;
+    std::function<void()> job_;
+    char folder_[1024] = "", video_[64] = "FOREST/VIDEO/FA01.BRP";
+    std::mutex pickedLock_;
+    std::string picked_;
+
+    static void SDLCALL onPicked(void* self, const char* const* files, int) {
+        auto* p = (Player*)self;
+        std::lock_guard g(p->pickedLock_);
+        if (files && files[0]) p->picked_ = files[0];
+    }
+
+    void menus() {
+        if (!ImGui::BeginMenu("Sound")) return;
+        bool changed = ImGui::SliderInt("Sound", &host.soundVolume, 0, 100);
+        changed |= ImGui::SliderInt("Music", &host.musicVolume, 0, 100);
+        if (changed) {
+            host.applyVolumes();
+            save();
+        }
+        ImGui::EndMenu();
+    }
+
+    void panels() {
+        std::string picked;
+        {
+            std::lock_guard g(pickedLock_);
+            std::swap(picked, picked_);
+        }
+        if (!picked.empty()) addFolder(picked, true);
+        if (!host.running()) launcher();
+        if (host.showDebug) debug();
+    }
+
+    void launcher() {
+        ImGuiViewport* v = ImGui::GetMainViewport();
+        ImGui::SetNextWindowPos(v->GetWorkCenter(), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
+        ImGui::Begin("Alien Odyssey", nullptr, ImGuiWindowFlags_AlwaysAutoResize);
+        if (!ready())
+            ImGui::TextUnformatted("This player needs the files of the game: its disc, as an image or as a folder.");
+        ImGui::InputTextWithHint("##folder", "folder or disc image", folder_, sizeof folder_);
+        ImGui::SameLine();
+        if (ImGui::Button("Add") && folder_[0]) addFolder(folder_, true);
+        ImGui::SameLine();
+        if (ImGui::Button("Image..."))
+            SDL_ShowOpenFileDialog(onPicked, this, nullptr, nullptr, 0, nullptr, false);
+        ImGui::SameLine();
+        if (ImGui::Button("Folder...")) SDL_ShowOpenFolderDialog(onPicked, this, nullptr, nullptr, false);
+        if (!message_.empty()) ImGui::TextUnformatted(message_.c_str());
+        if (ready()) {
+            ImGui::SeparatorText("Play");
+            if (ImGui::Button("Forest")) job_ = [this] { playForest(true); };
+            ImGui::SameLine();
+            if (ImGui::Button("Forest, without its opening")) job_ = [this] { playForest(false); };
+            int hard = settings.hard;
+            bool changed = ImGui::Combo("Difficulty", &hard, "Normal\0Expert\0");
+            settings.hard = hard != 0;
+            changed |= ImGui::Combo("Language", &settings.language, "English\0Dutch\0German\0French\0Spanish\0Italian\0");
+            if (changed) save();
+            ImGui::SeparatorText("Look around");
+            ImGui::InputText("##video", video_, sizeof video_);
+            ImGui::SameLine();
+            if (ImGui::Button("Show the video")) job_ = [this] { playVideo(video_); };
+        }
+        ImGui::End();
+    }
+
+    void debug() {
+        if (ImGui::Begin("Debug", &host.showDebug, ImGuiWindowFlags_AlwaysAutoResize)) {
+            if (!forest) {
+                ImGui::TextUnformatted("nothing is being played");
+                ImGui::End();
+                return;
+            }
+            Forest& f = *forest;
+            ImGui::Text("sequence %d, %d of %d to go, picture %d of %d", f.sequence + 1, f.sequencesLeft,
+                        f.sequencesAll, f.film.frame, f.film.frames);
+            ImGui::Text("damage %d of %d, heat %d of %d, shield %d of %d", f.damage, f.damageLimit, f.heat, f.heatMax,
+                        f.shield, f.shieldMax);
+            static constexpr const char* WHO[] = {"enemy 1", "enemy 2", "ally"};
+            for (int i = 0; i < 3; i++) ImGui::Text("%s: %d of %d", WHO[i], f.hits[i], f.limits[i]);
+            for (const Mask::Shape& s : f.film.mask.shapes) {
+                Forest::Target t = f.target(s.kind);
+                ImGui::Text("shape %d at %d,%d, %dx%d: %s", s.kind, s.x, s.y, s.w, s.h,
+                            t.who == Forest::NOBODY ? "nobody" : WHO[t.who]);
+            }
+            ImGui::Checkbox("Nobody of ours can die", &f.cannotLose);
+        }
+        ImGui::End();
+    }
+};
+
+int run(int argc, char** argv) {
+    std::string action, arg, recordFolder;
+    std::vector<std::string> roots;
+    int language = -1, frames = 0, every = 1;
+    uint32_t seed = 0;
+    bool automatic = false, expert = false, intro = true, lose = false, unhurt = false, watch = false;
+    for (int i = 1; i < argc; i++) {
+        std::string a = argv[i];
+        auto next = [&]() -> std::string {
+            if (i + 1 < argc) return argv[++i];
+            usage(argv[0]);
+            std::exit(2);
+        };
+        if (a == "--gamedata") roots.push_back(next());
+        else if (a == "--forest" || a == "--files" || a == "--selftest") action = a;
+        else if (a == "--video") {
+            action = a;
+            arg = next();
+        } else if (a == "--expert") expert = true;
+        else if (a == "--language") language = std::clamp(std::atoi(next().c_str()), 0, LANGUAGES - 1);
+        else if (a == "--no-intro") intro = false;
+        else if (a == "--seed") seed = (uint32_t)std::strtoul(next().c_str(), nullptr, 0);
+        else if (a == "--auto") automatic = true;
+        else if (a == "--frames") frames = std::atoi(next().c_str());
+        else if (a == "--lose") lose = true;
+        else if (a == "--unhurt") unhurt = true;
+        else if (a == "--watch") watch = true;
+        else if (a == "--record") recordFolder = next();
+        else if (a == "--every") every = std::max(std::atoi(next().c_str()), 1);
+        else {
+            usage(argv[0]);
+            return a == "--help" || a == "-h" ? 0 : 2;
+        }
+    }
+    if (action == "--selftest") return selfTest() ? 0 : 1;
+
+    auto p = std::make_unique<Player>();
+    for (const std::string& r : roots) p->addFolder(r);
+    if ((!action.empty() || automatic) && !p->ready()) {
+        std::fprintf(stderr, "No Alien Odyssey files found. Say where they are with --gamedata.\n");
+        return 1;
+    }
+    if (action == "--files") {
+        std::printf("%s", p->data.describe().c_str());
+        return 0;
+    }
+
+    Recorder recorder;
+    recorder.every = every;
+    if (!recordFolder.empty() && !recorder.open(recordFolder)) {
+        std::fprintf(stderr, "cannot write to %s\n", recordFolder.c_str());
+        return 1;
+    }
+    AutoRobot robot(&p->forest, recordFolder.empty() ? nullptr : &recorder);
+    robot.loser = lose;
+    robot.watcher = watch;
+    robot.limit = frames;
+    if (automatic) p->host.runHeadless(&robot);
+    else if (!p->window()) return 1;
+    if (language >= 0) p->settings.language = language;
+    if (expert) p->settings.hard = true;
+    p->host.seed(seed ? seed : automatic ? 1 : (uint32_t)SDL_GetPerformanceCounter());
+    p->apply();
+
+    try {
+        if (action == "--forest") p->playForest(intro, unhurt);
+        else if (action == "--video") p->playVideo(arg);
+        else if (!automatic) p->shell();
+    } catch (Quit) {
+    } catch (Leave) {
+    } catch (const std::runtime_error& e) {
+        std::fprintf(stderr, "%s\n", e.what());
+        return 1;
+    }
+    if (automatic) std::printf("%d pictures, %.1f s\n", robot.frames, p->host.now() / 1000);
+    p->save();
+    if (!recorder.close()) {
+        std::fprintf(stderr, "not everything could be written\n");
+        return 1;
+    }
+    return 0;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+#ifdef _WIN32
+    // Built without a console of its own; text goes to the one it was started from, if any.
+    if (_fileno(stdout) < 0 && AttachConsole(ATTACH_PARENT_PROCESS)) {
+        std::freopen("CONOUT$", "w", stdout);
+        std::freopen("CONOUT$", "w", stderr);
+    }
+#endif
+    return run(argc, argv);
+}

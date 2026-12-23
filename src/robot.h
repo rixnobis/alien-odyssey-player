@@ -1,0 +1,43 @@
+// Plays the game instead of a person, without a window or a sound card, and saves what it sees. For tests.
+#pragma once
+#include <cstdio>
+#include <string>
+
+#include "forest.h"
+#include "host.h"
+
+bool writeWavHeader(FILE* f, uint32_t frames);  // 16-bit stereo at MIX_RATE
+
+// Saves every picture, and the sound that goes with it: 00001.ppm and on, sound.wav, and times.txt with when each
+// picture is shown.
+class Recorder {
+  public:
+    ~Recorder();
+    bool open(const std::string& folder);
+    bool frame(Host& host);
+    bool close();  // false when anything could not be written
+    int every = 1;  // save only one picture in so many
+
+  private:
+    std::string folder_;
+    FILE *sound_ = nullptr, *times_ = nullptr;
+    int frame_ = 0;
+    double last_ = 0;
+    uint32_t written_ = 0;
+    bool ok_ = true;
+};
+
+class AutoRobot : public Robot {
+  public:
+    AutoRobot(Forest** forest, Recorder* recorder) : forest_(forest), recorder_(recorder) {}
+    void frame(Host& host, Input& input) override;
+    bool loser = false;    // never fires: the endings of a lost game need testing too
+    bool watcher = false;  // sees every video to its end
+    int limit = 0;         // stop after so many pictures; 0: never
+    int frames = 0;
+
+  private:
+    Forest** forest_;
+    Recorder* recorder_;
+    void forest(const Forest& f, Input& input);
+};

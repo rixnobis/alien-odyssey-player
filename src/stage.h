@@ -11,7 +11,7 @@ enum Language { English, Dutch, German, French, Spanish, Italian, LANGUAGES };
 
 struct Settings {
     int language = English;
-    bool hard = true;  // the scripts called NORM...; otherwise the ones called EASY...
+    bool hard = false;  // the scripts called NORM...; otherwise the ones called EASY...
 };
 
 enum class Outcome { Won, Lost, Left };

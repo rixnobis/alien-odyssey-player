@@ -1,5 +1,7 @@
 // The forest: a chase on hover bikes, shot over the shoulder of the one who steers. FOREST.EXE.
 #pragma once
+#include <map>
+
 #include "script.h"
 #include "stage.h"
 
@@ -28,7 +30,7 @@ class Forest : public Stage {
     int heat = 0, heatMax = 1;
     int shield = 0, shieldMax = 1;
     struct Missile {
-        bool flying = false, launch = false, solid = false;
+        bool flying = false, solid = false;
         int who = 0, sprite = 0, x = 0, y = 0, scale = 0, frame = 0, vx = 0, vy = 0;
         Rect where;
     };
@@ -56,12 +58,13 @@ class Forest : public Stage {
     bool allyDown_ = false, down_ = false;
 
     double start_ = 0;  // of the video that is on
+    Input input_;
     bool first_ = false;
     Fader fader_;
     uint8_t white_ = 0;
     int message_ = 0, messageFade_ = 0;
 
-    bool fire_ = false, guard_ = false;
+    bool guard_ = false;
     int coolRate_ = 0, hotRate_ = 0, rate_ = 0, wait_ = 0, heatUp_ = 0, heatDown_ = 0;
     int shieldDrain_ = 0, shieldCharge_ = 0, shieldDelay_ = 0, shieldWait_ = 0;
     bool humming_ = false, alarmed_ = false;
@@ -78,30 +81,30 @@ class Forest : public Stage {
     int pulseAt_ = 0;
     int sweep_ = 0, dotVillage_ = 0, dotSelf_ = 0;
     bool villageSeen_ = false, selfSeen_ = false;
-    std::vector<std::array<uint8_t, 2>> crashUses_;
+    std::map<uint32_t, Bytes> crashUses_;  // how often each video of a list was picked
 
     void load();
     Outcome play();
     enum class Step { Picture, Over, Lost, Left };
     Step nextPicture();
-    bool runScript();  // false at the end of the script
+    bool runScript();  // true at the end of the script
     void findNext();
     int countSequences() const;
     std::string sequenceName(int n) const;
     std::string cutName(int n) const;
     std::string crashName(int n) const;
     void openVideo(const std::string& name);
-    bool stepVideo();  // false at its end
-    void waitPicture();
-    bool runScene(bool canSkip);  // false when the player leaves
+    bool endPicture();  // shows it until its time is over; false when the player leaves
+    bool runScene(const std::string& name, bool canSkip);  // false when the player leaves
 
     void update();
     void draw();
     void drawPulse();
     void drawRadar();
     void moveMissile(Missile& m);
-    void drawMissile(Missile& m);
+    void drawMissile(Missile& m, int level);
     bool findShooter(int who, int& x, int& y) const;
+    void drawMessage();
     void control();
     void shoot();
     void coolDown();

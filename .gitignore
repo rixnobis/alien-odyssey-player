@@ -1,6 +1,6 @@
 # build output
-/build/
-/objs/
+/build
+/objs
 /alien-odyssey-player
 *.o
 *.obj
