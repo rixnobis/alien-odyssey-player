@@ -7,8 +7,6 @@
 
 namespace foot {
 
-// colours.cpp
-void makeColour(World&, int) {}
 // things.cpp
 void dropPickup(World&, int, const Node&, Fix, Fix) {}
 void makeThing(World&, Object&) {}

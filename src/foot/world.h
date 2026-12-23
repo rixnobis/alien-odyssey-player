@@ -90,7 +90,7 @@ class World {
     Room& room(int n) { return *level.rooms[(size_t)n]; }
     bool secondFile() { return room().variant != 0; }
     int view = -1;
-    int clock = 0;  // pictures since the start of the level
+    int clock = 90;  // counts the pictures; the original starts here, and doors ask how long ago something was
     bool paused = false;  // a film or the menu is on: nobody but those moves
 
     // ---- actors ----
@@ -154,6 +154,7 @@ class World {
     void moveSound(const Sound& handle, Hearing h);  // of one that is on
     Hearing hear(const Vector& place) const;         // from the camera that is on
     void sayOnce(int flag, int n);  // a line that is spoken only the first time
+    bool speaking() const { return heard_.left != 0; }  // a line is on
     void sayGotcha();               // sometimes, when an enemy dies
 
     void openSounds();   // once the program is there; throws std::runtime_error when a file is missing
@@ -210,6 +211,8 @@ class World {
     bool toPrison = false;  // the cage was opened: the last fight
     bool terminal = false;  // the player uses a terminal: a screen of its own
     bool truck = false;     // the last ride of the first level
+    bool mildFilms = false;  // a few deaths have another film, which shows less; a cheat switches it
+    int lastRefusal = -1;    // the place among the actors of the locked door the player was last sent away from
 
     void begin();  // after the level was read
 
