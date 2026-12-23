@@ -161,7 +161,14 @@ void World::lookFrom(int views) {
 // ---- one picture ----
 
 void World::readKeys() {
+    const Input before = input_;
     input_ = host.input();
+    // A move of the mouse waits until a screen asks for it, also through a film.
+    if (!input_.moved && before.moved && !pointerTaken_) {
+        input_.moved = true;
+        input_.x = before.x;
+        input_.y = before.y;
+    }
     pointerTaken_ = false;
     for (size_t i = 1; i < keys_.size(); i++)
         if (input_.keys[i] && !held_[i]) lastTyped_ = (int)i;
