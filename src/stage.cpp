@@ -223,6 +223,8 @@ bool Stage::askToLeave(bool shaded) {
             done = true;
         }
     }
+    // The answer must not count for what goes on now.
+    for (Input in = host.input(); in.fire || in.enter; in = host.input()) host.show(1000.0 / 35);
     if (!leave) put(under);
     host.audio.pause(false);
     return leave;
