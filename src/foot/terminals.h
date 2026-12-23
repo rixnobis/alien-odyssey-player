@@ -105,7 +105,7 @@ class Terminals {
     std::array<int, 3> furnace_ = {63, 0, 0};
     int regulators_ = 0;  // a bit for each that was destroyed
     int upgrade_ = 1, upgradeShown_ = 0, upgradeSaid_ = 0;  // of the weapon
-    std::array<int, 3> code_ = {0, 0, 2};  // of a cell
+    std::array<int, 3> code_{};  // of a cell; it stays as it was left
     // The two of six elements that are mixed
     enum Mix { NotMixed = 0, Mixed = 1, Spoilt = -1 };
     int elements_ = 0, mixTime_ = 0;
