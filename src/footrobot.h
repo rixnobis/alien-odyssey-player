@@ -93,8 +93,6 @@ class FootRobot {
     bool walkNear(Spot s, double distance, bool& there);
     void follow();
     double safeAhead() const;
-    void balance();
-    double safeRay(foot::Angle yaw, double side) const;
     bool deadlyNear(double distance) const;
     Spot last_;          // in the picture before
     double moved_ = 0;  // since then
@@ -104,13 +102,6 @@ class FootRobot {
     int off(foot::Angle yaw) const;
 
     // Shooting
-    struct Flying {
-        const foot::Actor* shot;
-        Spot at;
-    };
-    std::vector<Flying> shots_;  // of the picture before
-    int dodge_ = 0;
-    int dodge();
     // The one he fights with, how much life all of them had when that changed, and for how long it has not. Only compared:
     // they may be gone.
     const foot::Actor* enemy_ = nullptr;

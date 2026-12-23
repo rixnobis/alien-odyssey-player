@@ -72,7 +72,7 @@ const std::vector<Goal> ARMOURY = {
     go(56), go(55), go(51), go(50), go(46), go(45), go(10), go(9), go(3), go(7), go(6), go(11), go(12), go(20),
     // Past the leader to the prison
     go(19), go(18), kill(Actor::BASE_LEADER), take(foot::LEADER_HAND), go(17), go(65),
-    use({{CELLS_PAGE}, {CODE, 0, 2}, {CODE, 1, 4}, {CODE, 2, 9}, {TRY_CODE}}), go(62), go(61), kill(Actor::ESCORT),
+    use({{CELLS_PAGE}, {CODE, 0, 2}, {CODE, 1, 4}, {CODE, 2, 7}, {TRY_CODE}}), go(62), go(61), kill(Actor::ESCORT),
     take(foot::ESCORT_HAND), go(62), go(65),
     use({{LIFT_PAGE}, {LIFT}, {BACK_PAGE}, {CELLS_PAGE}, {CODE, 0, 3}, {CODE, 1, 5}, {CODE, 5, 9}, {TRY_CODE}}),
     go(68), go(75), kill(Actor::SOLDIER), use({{WEAPON_4}, {UPGRADE}, {BACK_PAGE}, {CAGE_PAGE}, {CAGE}}), {Goal::Win},
