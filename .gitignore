@@ -1,0 +1,23 @@
+# build output
+/build/
+/objs/
+/alien-odyssey-player
+*.o
+*.obj
+
+# editor / OS cruft
+*.swp
+*~
+.DS_Store
+compile_commands.json
+
+# MSVC
+*.user
+*.pdb
+*.exe
+*.log
+x64/
+.vs/
+
+# imgui
+imgui.ini
