@@ -5,10 +5,22 @@
 
 namespace foot {
 
+// u32 count, a u32 offset for each, then {u32 width, u32 height, pixels}. Some files end with entries that are not
+// whole; the program never draws them, and here they stay empty.
 void Sprites::load(const GameData& d, const std::string& name, int first) {
-    std::vector<Sprite> file;
-    if (!loadSprites(d, name, file)) throw std::runtime_error("Missing: " + name);
-    for (size_t i = 0; i < file.size() && first + (int)i < COUNT; i++) all_[(size_t)first + i] = std::move(file[i]);
+    Bytes b;
+    if (!d.load(name, b)) throw std::runtime_error("Missing: " + name);
+    const size_t count = u32at(b, 0), base = (count + 1) * 4;
+    for (size_t i = 0; i < count && first + i < (size_t)COUNT; i++) {
+        const size_t o = base + u32at(b, 4 + i * 4);
+        const uint32_t w = u32at(b, o), h = u32at(b, o + 4);
+        Sprite& s = all_[(size_t)first + i];
+        s = {};
+        if (w > 1024 || h > 1024 || o + 8 + (size_t)w * h > b.size()) continue;
+        s.w = (int)w;
+        s.h = (int)h;
+        s.px.assign(b.begin() + (long)(o + 8), b.begin() + (long)(o + 8 + (size_t)w * h));
+    }
 }
 
 // Where a line has to start to have its middle at `x`. It ends where it would not fit on the screen any more.
