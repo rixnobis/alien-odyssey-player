@@ -545,6 +545,8 @@ void Mine::spawnShips() {
     for (int i = 0; i < ships_; i++)
         if (const Object* o = shipSlots_[(size_t)i]) {
             if (o->isShip()) living[o->type - 1]++;
+            // For a ship that is gone, the original counts in the place of another number, this one.
+            if (o->type == Free) debrisLeft_++;
             all++;
         }
     if (all >= ships_) return;
@@ -808,7 +810,7 @@ void Mine::control() {
         } else {
             noise(MidAir);
             if (o.type == Bar) {
-                for (int side : {-128, 128}) {
+                for (int side : {debrisLeft_, 128}) {
                     Object* more = freeObject();
                     if (!more) break;
                     more->x = low(o.x + side);

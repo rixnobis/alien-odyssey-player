@@ -82,6 +82,7 @@ class Mine : public Ride {
     std::vector<Object*> drawn_;  // the nearest first
     std::array<Object*, 8> shipSlots_{};
     int shipPause_ = 0;
+    int debrisLeft_ = -128;  // how far to the side a bar's second explosion is
     int rollSpeed_ = 0, kick_ = 0;
     uint32_t kicks_ = 0;
     int wobbleX_ = 0, wobbleY_ = 0;
