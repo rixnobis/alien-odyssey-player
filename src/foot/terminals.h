@@ -45,10 +45,9 @@ class Terminals {
     std::vector<uint32_t> before_;  // the pages that lead here
     Canvas back_, screen_;
     Palette colours_{};
+    std::array<uint8_t, 768> colours8_{};  // the same with 8 bits, for the words of what is said
     World::Sound sound_;
 
-    // Where the pointer is. It is the same one for all terminals.
-    int x_ = 160, y_ = 100;
     bool onButton_ = false;
     int clearance_ = 0;
     bool leaving_ = false;
@@ -101,7 +100,7 @@ class Terminals {
     void openFilm();
     void mixtureOver();
     void drawMessage();
-    void lookAtInput();
+    bool lookAtInput();
     bool press();
     void showHere();
     void fade(const Palette& to);

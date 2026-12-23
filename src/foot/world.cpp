@@ -162,15 +162,23 @@ void World::lookFrom(int views) {
 
 void World::readKeys() {
     input_ = host.input();
+    pointerTaken_ = false;
+    for (size_t i = 1; i < keys_.size(); i++)
+        if (input_.keys[i] && !held_[i]) lastTyped_ = (int)i;
+    held_ = input_.keys;
     for (size_t i = 0; i < keys_.size(); i++)
         keys_[i] = !input_.keys[i] ? Up : keys_[i] == Eaten ? Eaten : Down;
 }
 
-int World::lastTyped() const {
-    for (size_t i = 1; i < keys_.size(); i++)
-        if (keys_[i] != Up) return (int)i;
-    return 0;
+bool World::readPointer() {
+    if (input_.moved && !pointerTaken_) {
+        pointerX = std::clamp(input_.x, 10, 300);
+        pointerY = std::clamp(input_.y, 5, 180);
+        pointerTaken_ = true;
+    }
+    return input_.fire;
 }
+
 
 bool World::key(Key k) const { return typed(program.at(KEY_NUMBERS, k)); }
 void World::eat(Key k) {
@@ -202,7 +210,6 @@ bool World::picture() {
         changeTune();
         useTerminal();
     }
-    readKeys();
     for (Colour& c : room().colours) c.stoodOn = false;
     for (size_t i = 0; i < ACTORS; i++) {
         if (actors_[i]) actors_[i]->run();
@@ -214,6 +221,8 @@ bool World::picture() {
     host.scr.px = {};
     std::ranges::copy(stage.picture.px, host.scr.px.begin());
     host.show(Stage::TICK);
+    // The keys are those that were down while this picture was shown, as for the original.
+    readKeys();
     if (panel->life && !paused && typed(ESCAPE)) {
         panel->openMenu();
         paused = true;

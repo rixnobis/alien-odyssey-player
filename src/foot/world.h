@@ -2,6 +2,7 @@
 // Everything is an actor: the player, enemies, shots, doors, films and fades.
 #pragma once
 #include <array>
+#include <bitset>
 #include <functional>
 #include <memory>
 #include <string>
@@ -147,9 +148,16 @@ class World {
         keys_[(size_t)n] = Eaten;
         return true;
     }
-    void forgetKeys() { keys_.fill(Up); }  // as if all were let go
-    int lastTyped() const;                 // a key that is down, or 0
+    void forgetKeys() {  // as if all were let go
+        keys_.fill(Up);
+        lastTyped_ = 0;
+    }
+    int lastTyped() const { return lastTyped_; }  // the last key that went down since then, or 0
     const Input& input() const { return input_; }  // of this picture, for the mouse
+    // The pointer of the menus, the audio key, the terminals and the truck: one for all of them, and it stays where it
+    // was left. The mouse puts it where it is when it has moved in this picture. Gives back whether its button is down.
+    int pointerX = 160, pointerY = 100;
+    bool readPointer();
 
     // ---- what is heard (sound.cpp) ----
     struct Sound {
@@ -189,6 +197,7 @@ class World {
 
     // On each picture of a room, over everything else. `colours`: another palette than that of the rooms.
     void drawSubtitle(Canvas& c, const uint8_t* colours = nullptr);
+    void forgetSubtitle() { heard_.left = 0; }  // of a line that is said
     void giveHints() { giveHints(true); }  // spoken ones that some rooms have; with each picture, after drawSubtitle()
 
     // ---- films and fades (films.cpp) ----
@@ -246,6 +255,9 @@ class World {
     enum KeyState : uint8_t { Up, Down, Eaten };
     std::array<KeyState, 128> keys_{};
     Input input_;
+    bool pointerTaken_ = false;
+    std::bitset<128> held_;
+    int lastTyped_ = 0;
     std::array<std::unique_ptr<Actor>, ACTORS> actors_;
     std::vector<std::unique_ptr<Actor>> gone_;  // removed in this turn
     size_t firstPlace_ = 0;

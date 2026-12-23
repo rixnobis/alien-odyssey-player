@@ -253,10 +253,13 @@ class Player {
     void playGame() {
         for (bool show = true;;) {
             if (show && Opening(host, settings).run()) Credits(host, settings).run();
-            Menu::Choice c = Menu(host, settings, [this] { save(); }).run();
+            Menu menu(host, settings, [this] { save(); });
+            menu.saveFolder = saveFolder();
+            const Menu::Choice c = menu.run();
             if (c == Menu::Choice::Exit) return;
             show = c == Menu::Choice::Idle;
             if (c == Menu::Choice::NewGame) playStory();
+            if (c == Menu::Choice::Load) playStory(menu.loadPath);
         }
     }
 
