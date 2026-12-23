@@ -49,9 +49,14 @@ class Stage {
     static Palette black() { return {}; }
 
     enum class End { Finished, Skipped, Left };
+    enum class Colours {
+        Apply,
+        FadeIn,  // from what is on the screen to the first film's
+        Keep     // what is on the screen stays, also after a skip
+    };
     // Plays videos in a row, from a list such as FOREST/DATA/INTRO.SCR. A click or Enter skips the rest.
-    End playFilms(const std::string& list, bool fadeIn, uint8_t swapHalves = 0);
-    End playFilm(const std::string& name, bool fadeIn, uint8_t base = 0);
+    End playFilms(const std::string& list, Colours colours, uint8_t swapHalves = 0);
+    End playFilm(const std::string& name, Colours colours = Colours::Apply, uint8_t base = 0);
 
     // Asks whether to leave, over the picture. `shaded`: the picture has the section's own palette.
     bool askToLeave(bool shaded);

@@ -41,8 +41,11 @@ void usage(const char* self) {
                  "  --auto               no window: the player plays by itself\n"
                  "  --frames <number>    with --auto, stop after so many pictures\n"
                  "  --lose               with --auto, never fire\n"
+                 "  --traitor            with --auto, shoot the ally\n"
+                 "  --wild               with --auto, move, fire and hide at random\n"
                  "  --unhurt             with --auto, nobody of ours can die\n"
                  "  --watch              with --auto, see every video to its end\n"
+                 "  --log <file>         with --auto, write down what it does\n"
                  "  --record <folder>    with --auto, save the pictures and the sound\n"
                  "  --every <number>     with --record, save only one picture in so many\n",
                  self);
@@ -184,7 +187,7 @@ class Player {
         s.needFont("GLOBAL/FONT2.BIN");
         s.needShade("FOREST/DATA/TRANSPAR.BIN");
         s.needText("FOREST/DATA/FOREST.TXT");
-        s.playFilm(name, false);
+        s.playFilm(name);
     }
 
     // The launcher: draws until something is picked, runs it, and comes back.
@@ -305,11 +308,12 @@ class Player {
 };
 
 int run(int argc, char** argv) {
-    std::string action, arg, recordFolder;
+    std::string action, arg, recordFolder, logFile;
     std::vector<std::string> roots;
     int language = -1, frames = 0, every = 1;
     uint32_t seed = 0;
-    bool automatic = false, expert = false, intro = true, lose = false, unhurt = false, watch = false;
+    bool automatic = false, expert = false, intro = true, lose = false, unhurt = false, watch = false, wild = false,
+         traitor = false;
     for (int i = 1; i < argc; i++) {
         std::string a = argv[i];
         auto next = [&]() -> std::string {
@@ -331,7 +335,10 @@ int run(int argc, char** argv) {
         else if (a == "--lose") lose = true;
         else if (a == "--unhurt") unhurt = true;
         else if (a == "--watch") watch = true;
+        else if (a == "--wild") wild = true;
+        else if (a == "--traitor") traitor = true;
         else if (a == "--record") recordFolder = next();
+        else if (a == "--log") logFile = next();
         else if (a == "--every") every = std::max(std::atoi(next().c_str()), 1);
         else {
             usage(argv[0]);
@@ -360,7 +367,10 @@ int run(int argc, char** argv) {
     AutoRobot robot(&p->forest, recordFolder.empty() ? nullptr : &recorder);
     robot.loser = lose;
     robot.watcher = watch;
+    robot.wild = wild;
+    robot.traitor = traitor;
     robot.limit = frames;
+    if (!logFile.empty()) robot.log.open(logFile);
     if (automatic) p->host.runHeadless(&robot);
     else if (!p->window()) return 1;
     if (language >= 0) p->settings.language = language;

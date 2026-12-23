@@ -72,7 +72,7 @@ void Stage::fadeTo(const Palette& to) {
     while (f.step(host.scr.dac)) host.show(TICK);
 }
 
-Stage::End Stage::playFilms(const std::string& list, bool fadeIn, uint8_t swapHalves) {
+Stage::End Stage::playFilms(const std::string& list, Colours colours, uint8_t swapHalves) {
     std::string name;
     std::vector<std::string> names;
     for (uint8_t c : needFile(list)) {
@@ -88,21 +88,22 @@ Stage::End Stage::playFilms(const std::string& list, bool fadeIn, uint8_t swapHa
     if (!name.empty()) names.push_back(name);
     uint8_t base = 0;
     for (const std::string& n : names) {
-        base = (uint8_t)(base + swapHalves);
-        End e = playFilm(n, fadeIn, base);
+        End e = playFilm(n, colours, base);
         if (e != End::Finished) return e;
-        fadeIn = false;
+        base = (uint8_t)(base + swapHalves);
+        if (colours == Colours::FadeIn) colours = Colours::Apply;
     }
     return End::Finished;
 }
 
-Stage::End Stage::playFilm(const std::string& name, bool fadeIn, uint8_t base) {
+Stage::End Stage::playFilm(const std::string& name, Colours colours, uint8_t base) {
     Film film;
     needFilm(film, name, base);
     Canvas canvas;
     canvas.resize(film.w, film.h);
     if (film.h < Screen::H) clearScreen();
-    host.input();
+    auto pressed = [](const Input& in) { return in.fire || in.shield || in.enter; };
+    bool held = pressed(host.input());
     Fader fader;
     double start = host.now();
     End end = End::Finished;
@@ -111,8 +112,8 @@ Stage::End Stage::playFilm(const std::string& name, bool fadeIn, uint8_t base) {
         host.audio.queueFilm(film.sound, film.rate);
         canvas.px = film.px;
         put(canvas);
-        if (film.newPalette && left < 0) {
-            if (fadeIn && film.frame == 0) fader.start(host.scr.dac, film.palette);
+        if (film.newPalette && left < 0 && colours != Colours::Keep) {
+            if (colours == Colours::FadeIn && film.frame == 0) fader.start(host.scr.dac, film.palette);
             else host.scr.dac = film.palette;
         }
         fader.step(host.scr.dac);
@@ -125,8 +126,13 @@ Stage::End Stage::playFilm(const std::string& name, bool fadeIn, uint8_t base) {
             if (askToLeave(false)) end = End::Left;
             put(canvas);
             start += host.now() - asked;
-        } else if (in.fire || in.shield || in.enter) {
+        } else if (pressed(in) && !held) {
             end = End::Skipped;
+        }
+        held = pressed(in);
+        if (end != End::Finished && colours == Colours::Keep) {
+            host.audio.stopFilm();
+            return end;
         }
         if (end != End::Finished) {
             fader.start(host.scr.dac, black());

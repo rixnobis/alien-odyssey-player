@@ -49,8 +49,21 @@ void AutoRobot::frame(Host& host, Input& input) {
     if (limit && frames >= limit) throw Quit{};
     frames++;
     input = {};
-    if (*forest_ && (*forest_)->playing) forest(**forest_, input);
-    else input.fire = !watcher && frames % 8 == 0;
+    if (wild) {
+        auto roll = [&](int n) { return (int)(dice_() % (unsigned)n); };
+        input.moved = roll(3) == 0;
+        input.x = roll(320);
+        input.y = roll(200);
+        input.fire = roll(3) != 0;
+        input.shield = frames / 20 % 3 == 0;
+    } else if (*forest_ && (*forest_)->playing) {
+        forest(**forest_, input);
+    } else {
+        input.fire = !watcher && frames % 8 == 0;
+    }
+    if (log.is_open())
+        log << (input.moved ? input.x : -1) << ' ' << (input.moved ? input.y : -1) << ' ' << input.fire << ' '
+            << input.shield << '\n';
 }
 
 // Shoots what is under the sight unless it is a friend, then goes for the nearest thing that is dangerous.
@@ -70,10 +83,11 @@ void AutoRobot::forest(const Forest& f, Input& input) {
         return;
     }
     Forest::Target t = f.target(f.film.mask.at(f.cursorX, f.cursorY));
-    input.fire = t.who == Forest::Enemy1 || t.who == Forest::Enemy2;
+    auto wanted = [&] { return t.who != Forest::NOBODY && (t.who == Forest::Ally) == traitor; };
+    input.fire = wanted();
     for (const Mask::Shape& s : f.film.mask.shapes) {
         t = f.target(s.kind);
-        if (t.who != Forest::Enemy1 && t.who != Forest::Enemy2) continue;
+        if (!wanted()) continue;
         int64_t n = 0, x = 0, y = 0;
         for (int j = 0; j < s.h; j++)
             for (int i = 0; i < s.w; i++)

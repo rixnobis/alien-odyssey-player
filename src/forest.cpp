@@ -51,7 +51,7 @@ void Forest::load() {
 Outcome Forest::run(bool intro) {
     if (intro) {
         playTune(tunes_[0]);
-        if (playFilms("FOREST/DATA/INTRO.SCR", true, 0x80) == End::Left) return Outcome::Left;
+        if (playFilms("FOREST/DATA/INTRO.SCR", Colours::FadeIn, 0x80) == End::Left) return Outcome::Left;
     }
     host.scr.dac = black();
     playTune(tunes_[1]);
@@ -61,9 +61,9 @@ Outcome Forest::run(bool intro) {
     if (o == Outcome::Won) {
         quietSounds();
         playTune(tunes_[2]);
-        if (playFilms("FOREST/DATA/OUTRO.SCR", true, 0x80) == End::Left) o = Outcome::Left;
+        if (playFilms("FOREST/DATA/OUTRO.SCR", Colours::Apply) == End::Left) o = Outcome::Left;
     } else if (o == Outcome::Lost) {
-        End e = allyDown_ ? playFilms("FOREST/DATA/DEATH.SCR", false) : End::Finished;
+        End e = allyDown_ ? playFilms("FOREST/DATA/DEATH.SCR", Colours::Keep) : End::Finished;
         quietSounds();
         stopTune();
         if (e == End::Left) o = Outcome::Left;
@@ -286,7 +286,7 @@ bool Forest::runScene(const std::string& name, bool canSkip) {
     hush(ShieldHum);
     alarmed_ = humming_ = false;
     openVideo(name);
-    bool held = true;
+    bool held = input_.fire || input_.shield;
     while (film.next()) {
         host.audio.queueFilm(film.sound, film.rate);
         picture.px = film.px;
@@ -476,7 +476,7 @@ bool Forest::findShooter(int who, int& x, int& y) const {
 }
 
 void Forest::moveMissile(Missile& m) {
-    const bool shotDown = shotMissile_ && &m == &missiles[std::max(onMissile_, 0)];
+    const bool shotDown = shotMissile_ && onMissile_ == &m - missiles;
     if (!m.flying) {
         m.sprite = 0;
         int x, y;
@@ -535,7 +535,6 @@ void Forest::drawMissile(Missile& m, int level) {
 }
 
 void Forest::update() {
-    onMissile_ = -1;
     for (Missile& m : missiles) {
         moveMissile(m);
         drawMissile(m, 0);  // for its place only
@@ -547,6 +546,7 @@ void Forest::update() {
         sparkX_ = cursorX - 4;
         sparkY_ = cursorY - 4;
     }
+    onMissile_ = -1;
     for (int i = 0; i < 2; i++)
         if (missiles[i].sprite && missiles[i].solid && missiles[i].where.has(cursorX, cursorY)) onMissile_ = i;
     sight_ = aim_ < 0 ? SIGHT : target(aim_).who == Ally ? SIGHT_ALLY : SIGHT_ENEMY;
@@ -598,10 +598,11 @@ void Forest::drawPulse() {
         int a = pulse_[(size_t)i], b = pulse_[(size_t)after];
         int level = std::clamp(program.byteAt(PULSE_BRIGHTNESS + (uint32_t)k) - (4 - dashLevel_), 0, 4);
         if (std::abs(a) == 6 && k == 0) noise(Pulse);
-        // Going up, the original takes what is under the line from below it.
+        // Going up, the original takes what is under the line from below it, even from below the picture.
         for (int j = 0; j < std::max(std::abs(b - a), 1); j++) {
-            int from = std::clamp(middle + a + j, 0, H - 1), to = std::clamp(b < a ? middle + a - j : from, 0, H - 1);
-            picture.at(left + i, to) = shade.at(level, picture.at(left + i, from), colour);
+            int from = middle + a + j, to = b < a ? middle + a - j : from;
+            uint8_t under = from < H ? picture.at(left + i, from) : 0;
+            if (to < H) picture.at(left + i, to) = shade.at(level, under, colour);
         }
     }
     pulseAt_ = (pulseAt_ + 2) % 32;

@@ -1,6 +1,8 @@
 // Plays the game instead of a person, without a window or a sound card, and saves what it sees. For tests.
 #pragma once
 #include <cstdio>
+#include <fstream>
+#include <random>
 #include <string>
 
 #include "forest.h"
@@ -33,10 +35,14 @@ class AutoRobot : public Robot {
     void frame(Host& host, Input& input) override;
     bool loser = false;    // never fires: the endings of a lost game need testing too
     bool watcher = false;  // sees every video to its end
+    bool traitor = false;  // shoots the ally
+    bool wild = false;     // moves, fires and hides at random
     int limit = 0;         // stop after so many pictures; 0: never
     int frames = 0;
+    std::ofstream log;     // what it did for each picture: x, y (-1: the pointer did not move), fire, shield
 
   private:
+    std::minstd_rand dice_{1};
     Forest** forest_;
     Recorder* recorder_;
     void forest(const Forest& f, Input& input);
