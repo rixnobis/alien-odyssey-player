@@ -828,8 +828,11 @@ void Mine::aim() {
 }
 
 void Mine::steer() {
-    if (input_.bankLeft && input_.bankRight) rollSpeed_ = 0;
-    else if (input_.bankRight) rollSpeed_ = std::max(rollSpeed_ - 8, -32);
+    if (input_.bankLeft && input_.bankRight) {
+        rollSpeed_ = 0;  // holds the craft still, even after a collision
+        return;
+    }
+    if (input_.bankRight) rollSpeed_ = std::max(rollSpeed_ - 8, -32);
     else if (input_.bankLeft) rollSpeed_ = std::min(rollSpeed_ + 8, 32);
     else rollSpeed_ -= rollSpeed_ > 0 ? 8 : rollSpeed_ < 0 ? -8 : 0;
     roll = around(roll + rollSpeed_ + program.shortAt(kicks_, kick_));

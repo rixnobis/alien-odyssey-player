@@ -6,7 +6,7 @@ Opening::Opening(Host& host, const Settings& settings) : Stage(host, settings) {
 }
 
 // Between the last logo and the film the original has a title of its 3D library, which is not here yet.
-void Opening::run() {
+bool Opening::run() {
     constexpr uint32_t SUBTITLES = 0x8bb84;
     struct {
         const char* list;
@@ -19,8 +19,9 @@ void Opening::run() {
         End e = playFilms(std::string("INTRO/DATA/") + f.list + ".SCR", f.how);
         host.scr.dac = black();
         clearScreen();
-        if (e != End::Finished) return;
+        if (e != End::Finished) return false;
     }
+    return true;
 }
 
 Village::Village(Host& host, const Settings& settings, int which) : Stage(host, settings), which_(which) {

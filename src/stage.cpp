@@ -121,6 +121,7 @@ Stage::End Stage::playFilm(const std::string& name, Show how) {
         if (subtitles.table)
             drawSubtitle(subtitles, canvas, film.frame + 1,
                          how.swapHalves ? Film::SPARE : nearestColour(film.palette, 63, 63, 63));
+        if (how.over) how.over(canvas, film);
         put(canvas);
         if (film.newPalette && left < 0 && how.colours != Colours::Keep) {
             if (how.colours == Colours::FadeIn && film.frame == 0) fader.start(host.scr.dac, film.palette);

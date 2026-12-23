@@ -1,0 +1,250 @@
+#include "menu.h"
+
+#include <algorithm>
+#include <stdexcept>
+#include <utility>
+
+namespace {
+
+constexpr uint32_t EASY_WORDS = 0x8aa3c, HARD_WORDS = 0x8aa54, FX_VOLUME = 0x8a17c + 12 + 12, MUSIC_VOLUME = FX_VOLUME + 12;
+constexpr uint32_t CREDITS = 0x8a5a4, CREDITS_TIMES = 0x89d34;
+constexpr double STEP = 1000.0 / 35;  // two pictures of the original's screen
+
+}  // namespace
+
+Menu::Menu(Host& host, Settings& settings, std::function<void()> save)
+    : Stage(host, settings), edit_(settings), save_(std::move(save)) {
+    needProgram(PROGRAM);
+    needFont(font, "GLOBAL/FONT.BIN", 13);
+    needShade("INTRO/DATA/OPTTRANS.BIN");
+    loadBackground("INTRO/DATA/A.LBM");
+    pages_ = {{{0x89d60, {0, 1, 2, 4}},
+               {0x89da8, {0, 1}},
+               {0x89dcc, {0, 2, 3, 4}},
+               {0x89e14, {0, 1, 2}},
+               {0x89e44, {0, 1, 2, 3, 4, 5, 6}},
+               {0x8a0b4, {0, 1, 2}},
+               {0x8a17c, {1, 2, 3}}}};
+}
+
+// An IFF picture of the kind "PBM ": big-endian chunk sizes, a palette, and rows of bytes packed in runs.
+void Menu::loadBackground(const std::string& name) {
+    Bytes b = needFile(name);
+    auto big = [&](size_t o) { return o + 4 <= b.size() ? (uint32_t)b[o] << 24 | b[o + 1] << 16 | b[o + 2] << 8 | b[o + 3] : 0u; };
+    back_.resize(Screen::W, Screen::H);
+    for (size_t o = 12; o + 8 <= b.size();) {
+        const std::string kind(b.begin() + (long)o, b.begin() + (long)o + 4);
+        const size_t size = big(o + 4), end = std::min(b.size(), o + 8 + size);
+        size_t p = o + 8, to = 0;
+        if (kind == "CMAP")
+            for (; p < end && to < colours_.size(); to++) colours_[to] = b[p++] >> 2;
+        while (kind == "BODY" && p < end && to < back_.px.size()) {
+            const int n = (int8_t)b[p++];
+            if (n >= 0) {
+                for (int i = 0; i <= n && p < end && to < back_.px.size(); i++) back_.px[to++] = b[p++];
+            } else if (n != -128 && p < end) {
+                for (int i = 0; i <= -n && to < back_.px.size(); i++) back_.px[to++] = b[p];
+                p++;
+            }
+        }
+        o += 8 + size + (size & 1);
+    }
+    screen_ = back_;
+}
+
+std::string Menu::words(uint32_t table) const { return program.text((uint32_t)program.at(table, settings.language)); }
+
+int Menu::top(const Page& p) const { return program.shortAt(p.at, 3) + 20; }
+
+void Menu::showScreen() { host.scr.px = {}, std::ranges::copy(screen_.px, host.scr.px.begin()); }
+
+void Menu::draw(int leaving, int level) {
+    const Page& p = pages_[(size_t)page_];
+    screen_.px = back_.px;
+    int y = top(p);
+    drawText(screen_, font, words((uint32_t)program.at(p.at + 8)), 160, y - 20, Align::Centre, 255, shade, Shade::SOLID);
+    for (int i = 0; i < (int)p.rows.size(); i++, y += 12)
+        drawText(screen_, font, words((uint32_t)program.at(p.at + 12 + (uint32_t)p.rows[(size_t)i] * 12)), 160, y,
+                 Align::Centre, 255, shade, i == p.selected ? Shade::SOLID : i == leaving ? level : 2);
+    showScreen();
+}
+
+void Menu::select(int row) {
+    int& now = pages_[(size_t)page_].selected;
+    if (row == now) return;
+    const int before = std::exchange(now, row);
+    for (int level : {4, 3}) {
+        draw(before, level);
+        host.show(STEP);
+    }
+    draw();
+}
+
+void Menu::open(int page, int row) {
+    page_ = page;
+    pages_[(size_t)page].selected = row;
+    draw();
+}
+
+void Menu::say(uint32_t table) {
+    screen_.px = back_.px;
+    drawText(screen_, font, words(table), 160, 90, Align::Centre, 255, shade, Shade::SOLID);
+    showScreen();
+    host.show(1000);
+}
+
+void Menu::adjust(uint32_t title, int& value) {
+    const int before = value;
+    bool held = true;
+    for (;;) {
+        screen_.px = back_.px;
+        drawText(screen_, font, words((uint32_t)program.at(title)), 160, 85, Align::Centre, 255, shade, Shade::SOLID);
+        drawText(screen_, font, std::to_string(value), 160, 100, Align::Centre, 255, shade, Shade::SOLID);
+        showScreen();
+        host.show(STEP);
+        Input in = host.input();
+        const int step = in.along ? -in.along : in.across;
+        value = std::clamp(value + step, 0, 100);
+        if (in.moved) value = std::clamp((in.x - 40) * 100 / 240, 0, 100);
+        if (in.escape) value = before;
+        host.soundVolume = edit_.sound;
+        host.musicVolume = edit_.music;
+        host.applyVolumes();
+        if (in.escape || in.enter || (in.fire && !held)) return;
+        held = in.fire;
+    }
+}
+
+bool Menu::choose(Choice& result) {
+    const Page& p = pages_[(size_t)page_];
+    const int row = p.rows[(size_t)p.selected];
+    switch (page_) {
+        case Main:
+            if (row == 0) open(Configuration);
+            if (row == 1) open(Difficulty, edit_.hard);
+            if (row == 4) open(Leave, 1);
+            result = Choice::NewGame;
+            return row == 2;
+        case Leave:
+            result = Choice::Exit;
+            if (row == 0) return true;
+            open(Main, 3);
+            break;
+        case Configuration:
+            if (row == 0) open(Languages, edit_.language);
+            if (row == 2) open(Sounds);
+            if (row == 3) open(Subtitle, !edit_.subtitles);
+            if (row == 4) open(Main);
+            break;
+        case Subtitle:
+            if (row < 2) edit_.subtitles = row == 0;
+            save_();
+            if (row < 2) open(Configuration, 2);
+            else open(Main);
+            break;
+        case Languages:
+            if (row < LANGUAGES) edit_.language = row;
+            save_();
+            open(Configuration);
+            break;
+        case Difficulty:
+            if (row < 2) {
+                edit_.hard = row == 1;
+                save_();
+                say(row ? HARD_WORDS : EASY_WORDS);
+            }
+            open(Main, row < 2 ? 2 : 1);
+            break;
+        case Sounds:
+            if (row < 3) {
+                adjust(row == 1 ? FX_VOLUME : MUSIC_VOLUME, row == 1 ? edit_.sound : edit_.music);
+                save_();
+                draw();
+            } else {
+                open(Configuration, 1);
+            }
+            break;
+    }
+    return false;
+}
+
+Menu::Choice Menu::run() {
+    page_ = Main;
+    host.scr.dac = black();
+    draw();
+    fadeTo(colours_);
+    host.input();
+    double touched = host.now();
+    bool held = true, moving = false;
+    Choice result = Choice::Idle;
+    for (;;) {
+        host.show(STEP);
+        Input in = host.input();
+        const int rows = (int)pages_[(size_t)page_].rows.size(), now = pages_[(size_t)page_].selected;
+        if (in.moved || in.along || in.fire || in.enter || in.escape) touched = host.now();
+        if (in.along && !moving) select((now + in.along + rows) % rows);
+        moving = in.along != 0;
+        const int under = in.y - top(pages_[(size_t)page_]);
+        if (in.moved && under >= 0 && under < rows * 12) select(under / 12);
+        if (in.escape) {
+            if (page_ == Main) open(Leave, 1);
+            else open(page_ == Languages || page_ == Subtitle || page_ == Sounds ? Configuration : Main);
+        } else if (in.enter || (in.fire && !held)) {
+            if (choose(result)) break;
+            host.input();
+            held = true;
+            continue;
+        }
+        held = in.fire;
+        if (host.now() - touched > 120000) break;
+    }
+    fadeTo(black());
+    clearScreen();
+    return result;
+}
+
+// ---- the credits ----
+
+Credits::Credits(Host& host, const Settings& settings) : Stage(host, settings) {
+    needProgram(Menu::PROGRAM);
+    needFont(font, "INTRO/DATA/TITLFONT.BIN", 8);
+}
+
+// Three pages, each of which slides in and out again within five pictures.
+void Credits::drawPage(Canvas& c, int page, int picture) {
+    const int first = program.at(CREDITS_TIMES, page * 2), last = program.at(CREDITS_TIMES, page * 2 + 1);
+    if (picture < first || picture > last) return;
+    const int in = picture - first, left = last - picture;
+    const int k = in < 5 ? in : left < 5 ? 10 - left : 5;
+    const int x0 = page == 0 ? 320 - 64 * k : page == 1 ? -320 + 64 * k : 0, y0 = page == 0 ? 10 : page == 1 ? 7 : 152 - 30 * k;
+    constexpr int TAB = 16;
+    const std::string text = program.text((uint32_t)program.at(CREDITS, settings.language * 4 + page));
+    int x = x0, y = y0;
+    for (size_t i = 0; i < text.size(); i++) {
+        const char ch = text[i];
+        if (ch == '\n') {
+            x = x0;
+            y += i + 1 < text.size() && text[i + 1] == '\n' ? font.line - 3 : font.line;
+        } else if (ch == '\t') {
+            x = (x + TAB) & -TAB;
+        } else if (const Sprite* g = font.glyph(ch)) {
+            c.draw(*g, x, y);
+            x += g->w + 1;
+        } else if (ch == ' ') {
+            x += font.space;
+        }
+    }
+}
+
+void Credits::run() {
+    int page = -1;
+    playFilms("INTRO/DATA/FULLCRED.SCR", {.colours = Colours::FadeIn,
+                                          .swapHalves = true,
+                                          .ask = false,
+                                          .over = [&](Canvas& c, const Film& f) {
+                                              page += f.newPalette;
+                                              if (page >= 0 && page < 3) drawPage(c, page, f.frame + 1);
+                                          }});
+    fadeTo(black());
+    clearScreen();
+}

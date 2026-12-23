@@ -6,7 +6,7 @@ class Opening : public Stage {
   public:
     static constexpr const char* PROGRAM = "INTRO.EXE";
     Opening(Host& host, const Settings& settings);
-    void run();
+    bool run();  // false when the player skipped the rest of it
 };
 
 class Village : public Stage {

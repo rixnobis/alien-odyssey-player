@@ -13,6 +13,7 @@
 
 #include "forest.h"
 #include "imgui.h"
+#include "menu.h"
 #include "mine.h"
 #include "robot.h"
 #include "story.h"
@@ -32,6 +33,7 @@ void usage(const char* self) {
                  "actions\n"
                  "  (none)               open the launcher\n"
                  "  --play               the game from its first video, as far as it goes\n"
+                 "  --credits            the credits\n"
                  "  --forest             the chase through the forest, with its opening and closing videos\n"
                  "  --mine               the ride through the mine, the same way\n"
                  "  --video <file>       one video, such as FOREST/VIDEO/FA01.BRP\n"
@@ -95,7 +97,6 @@ bool selfTest() {
 struct Saved : Settings {
     std::vector<std::string> folders;
     std::string soundFont, lastFont;  // the one in use, and the one to offer
-    int sound = 100, music = 100;
     bool squarePixels = false;
 
     void load(const std::string& path) {
@@ -213,7 +214,16 @@ class Player {
     }
 
     void playGame() {
-        if (data.exists(Opening::PROGRAM)) Opening(host, settings).run();
+        for (bool show = true;;) {
+            if (show && Opening(host, settings).run()) Credits(host, settings).run();
+            Menu::Choice c = Menu(host, settings, [this] { save(); }).run();
+            if (c == Menu::Choice::Exit) return;
+            show = c == Menu::Choice::Idle;
+            if (c == Menu::Choice::NewGame) playStory();
+        }
+    }
+
+    void playStory() {
         if (shoot<Forest>(true) != Outcome::Won) return;
         for (int village : {1, 2})
             if (Village(host, settings, village).run() == Outcome::Left) return;
@@ -327,12 +337,13 @@ class Player {
             ImGui::SeparatorText("Play");
             if (ImGui::Button("Play the game")) job_ = [this] { playGame(); };
             for (auto& [name, part] : std::initializer_list<std::pair<const char*, int>>{
-                     {"Opening", 0}, {"Forest", 1}, {"First village", 2}, {"Second village", 3}, {"Mine", 4}}) {
+                     {"Opening", 0}, {"Credits", 5}, {"Forest", 1}, {"First village", 2}, {"Second village", 3}, {"Mine", 4}}) {
                 ImGui::SameLine();
                 if (!ImGui::Button(name)) continue;
                 job_ = [this, part] {
                     if (part == 0) Opening(host, settings).run();
                     else if (part == 1) shoot<Forest>(true);
+                    else if (part == 5) Credits(host, settings).run();
                     else if (part == 4) shoot<Mine>(true);
                     else Village(host, settings, part - 1).run();
                 };
@@ -384,7 +395,7 @@ int run(int argc, char** argv) {
             std::exit(2);
         };
         if (a == "--gamedata") roots.push_back(next());
-        else if (a == "--play" || a == "--forest" || a == "--mine" || a == "--files" || a == "--selftest") action = a;
+        else if (a == "--play" || a == "--credits" || a == "--forest" || a == "--mine" || a == "--files" || a == "--selftest") action = a;
         else if (a == "--video") {
             action = a;
             arg = next();
@@ -447,6 +458,7 @@ int run(int argc, char** argv) {
     }
     try {
         if (action == "--play") p->playGame();
+        else if (action == "--credits") Credits(p->host, p->settings).run();
         else if (action == "--forest") p->shoot<Forest>(intro, unhurt);
         else if (action == "--mine") p->shoot<Mine>(intro, unhurt);
         else if (action == "--video") p->playVideo(arg);

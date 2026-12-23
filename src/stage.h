@@ -1,5 +1,6 @@
 // What the sections of the game have in common: text in six languages, videos, fades, the question before leaving.
 #pragma once
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -12,6 +13,7 @@ enum Language { English, Dutch, German, French, Spanish, Italian, LANGUAGES };
 struct Settings {
     int language = English;
     bool subtitles = true;
+    int sound = 100, music = 100;  // volumes
     bool hard = false;  // the scripts called NORM...; otherwise the ones called EASY...
 };
 
@@ -62,6 +64,7 @@ class Stage {
         bool shadedQuestion = true;  // the question before leaving can use the section's shades
         bool ask = true;           // before leaving; otherwise Esc only skips
         uint32_t subtitles = 0;    // where the program has them, for the first film
+        std::function<void(Canvas&, const Film&)> over = {};  // draws something more
     };
     // Plays videos in a row, from a list such as FOREST/DATA/INTRO.SCR. A click or Enter skips the rest.
     End playFilms(const std::string& list, Show how);
