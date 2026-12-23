@@ -237,8 +237,11 @@ void World::draw() {
         drawFilm(c);
         return;
     }
-    // Right after a room was entered there is no view yet, only what is drawn over it.
-    if (view >= 0) {
+    // Right after a room was entered there is no view yet, only what is drawn over it. A place in the dark has none at all.
+    if (view < 0) {
+        if (unseen_++ > 0) std::ranges::fill(c.px, uint8_t{0});
+    } else {
+        unseen_ = 0;
         const Room::View& v = room().views[view][room().variant ? 1 : 0];
         if (view != viewDrawn_) {
             viewDrawn_ = view;
