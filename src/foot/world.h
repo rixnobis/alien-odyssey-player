@@ -17,6 +17,7 @@ namespace foot {
 class World;
 class AudioKey;
 class Panel;
+class Terminals;
 
 class Actor {
   public:
@@ -130,6 +131,7 @@ class World {
     void clearShots();  // shots, spit, rockets, effects
 
     // ---- input ----
+    void readKeys();  // once for each picture
     bool key(Key k) const;
     void eat(Key k);  // counts as up for the rest of this picture
     bool typed(int n) const { return n > 0 && n < 128 && keys_[(size_t)n] != Up; }  // by its number on a PC keyboard
@@ -207,12 +209,13 @@ class World {
 
     std::unique_ptr<AudioKey> audioKey;
     std::unique_ptr<Panel> panel;
+    std::unique_ptr<Terminals> terminals;  // since the first use of one
     int cameFrom = -1;      // the room before this one
     bool blueSuit = false;  // the player's skin is the one covered with slime
     bool toPrison = false;  // the cage was opened: the last fight
     bool terminal = false;  // the player uses a terminal: a screen of its own
     bool truck = false;     // the last ride of the first level
-    bool truckWon = false;
+    bool left = false;      // from the menu: `player.result` is 2 for that, too
 
     // ---- what was typed (cheats.cpp) ----
     bool cheats = false;     // they are allowed
@@ -240,8 +243,8 @@ class World {
     Actor* place(std::unique_ptr<Actor> a, bool last);
     int viewDrawn_ = -1;
     std::vector<uint16_t> depth_;
-    void readKeys();
     void draw();
+    void useTerminal();
 
     // sound.cpp
     Heard heard_;

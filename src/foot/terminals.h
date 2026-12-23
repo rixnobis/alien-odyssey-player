@@ -43,8 +43,7 @@ class Terminals {
     std::map<uint32_t, Page> pages_;
     uint32_t page_ = 0;
     std::vector<uint32_t> before_;  // the pages that lead here
-    Canvas back_, screens_[2];  // the picture to come and the one that is shown take turns
-    int next_ = 0;
+    Canvas back_, screen_;
     Palette colours_{};
     World::Sound sound_;
 
@@ -94,7 +93,6 @@ class Terminals {
     Button& button(size_t n) { return page().buttons.at(n); }
     Page& load(uint32_t at);
     uint32_t openFiles();
-    Canvas& canvas() { return screens_[next_]; }
     void draw();
     void findButton();
     void swap(double until);
@@ -118,7 +116,7 @@ class Terminals {
     void drawFurnace(const Button& b, size_t phase);
     void drawElement(Button& b);
     void drawMix(Button& b);
-    void write(uint32_t text, int x, int y, Put put) { writer_.write(canvas(), program_.text(text), x, y, put); }
+    void write(uint32_t text, int x, int y, Put put) { writer_.write(screen_, program_.text(text), x, y, put); }
 
     // terminalacts.cpp
     bool act(Button& b);  // false when it may go on without letting go

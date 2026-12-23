@@ -515,7 +515,7 @@ void Terminals::mix() {
 }
 
 void Terminals::drawMix(Button& b) {
-    canvas().draw(sprites_.at(b.sprite), b.x, b.y);
+    screen_.draw(sprites_.at(b.sprite), b.x, b.y);
     if (mixTime_ == 0) return;
     if (++b.sprite > 0x1d8) b.sprite = 0x1d4;
     if (--mixTime_) return;

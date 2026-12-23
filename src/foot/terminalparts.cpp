@@ -134,7 +134,7 @@ void Terminals::look(Button& b, bool under) {
 // ---- drawing ----
 
 void Terminals::drawButton(Button& b) {
-    Canvas& c = canvas();
+    Canvas& c = screen_;
     const Sprite& s = sprites_.at(b.sprite);
     auto word = [&](int n) { return (uint32_t)program_.at(WORDS, n); };
     for (const Caption& k : CAPTIONS)
@@ -244,7 +244,7 @@ void Terminals::drawButton(Button& b) {
 
 void Terminals::drawOnMap(int sprite, int x, int y) {
     if (!sprite) return;
-    Canvas& c = canvas();
+    Canvas& c = screen_;
     c.left = WINDOW_LEFT;
     c.right = WINDOW_RIGHT;
     c.top = WINDOW_TOP;
@@ -256,10 +256,10 @@ void Terminals::drawOnMap(int sprite, int x, int y) {
 // How many of the eight regulators are gone.
 void Terminals::gauge(const Button& b, int textX, Put put) {
     const int n = counted(regulators_);
-    canvas().left = b.x;
-    canvas().right = b.x + n * 92 / 8;
-    canvas().draw(sprites_.at(b.sprite), b.x, b.y);
-    canvas().noClip();
+    screen_.left = b.x;
+    screen_.right = b.x + n * 92 / 8;
+    screen_.draw(sprites_.at(b.sprite), b.x, b.y);
+    screen_.noClip();
     write(n < 3 ? NORMAL_TEXT : n < 8 ? DANGER_TEXT : CRITICAL_TEXT, textX, 140, put);
 }
 
@@ -269,10 +269,10 @@ void Terminals::drawUpgrade(const Button& b) {
     const bool grows = upgradeShown_ / 12 < upgrade_;
     const int high = grows ? s.h * upgradeShown_ / 48 : upgrade_ * s.h / 4;
     upgradeShown_ += grows;
-    canvas().bottom = b.y + s.h - 1;
-    canvas().top = canvas().bottom - high;
-    canvas().draw(s, b.x, b.y);
-    canvas().noClip();
+    screen_.bottom = b.y + s.h - 1;
+    screen_.top = screen_.bottom - high;
+    screen_.draw(s, b.x, b.y);
+    screen_.noClip();
     if (upgradeShown_ / 12 != upgrade_ || upgrade_ == upgradeSaid_) return;
     const int room = world_.roomNumber;
     const int line = room == 19 ? 0x93 : room == 22 ? 0xa2 : room == 50 ? 0x9c : room == 75 ? 0x9e : 0;
@@ -291,7 +291,7 @@ void Terminals::drawFurnace(const Button& b, size_t phase) {
         left = 63;
         return;
     }
-    if (!(left & 8)) canvas().draw(sprites_.at(b.sprite), b.x, b.y);
+    if (!(left & 8)) screen_.draw(sprites_.at(b.sprite), b.x, b.y);
     if (--left == 0 && next == 0) next = phase == 2 ? 63 : 64;
     write(TEXTS[phase], 106, 138, Put::Left);
 }
@@ -302,7 +302,7 @@ void Terminals::drawElement(Button& b) {
     const int n = (b.sprite - FIRST) / PICTURES;
     if (n < 0 || n >= 6) return;
     if (elements_ >> n & 1) {
-        canvas().draw(sprites_.at(b.sprite), b.x, b.y);
+        screen_.draw(sprites_.at(b.sprite), b.x, b.y);
         if (++b.sprite == FIRST + (n + 1) * PICTURES) b.sprite -= PICTURES;
     }
     write(ELEMENT_TEXTS[n], b.x + TEXT_X[n], b.y - 3, Put::Centre);

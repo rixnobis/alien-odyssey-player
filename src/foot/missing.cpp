@@ -20,12 +20,4 @@ void makeBoss(World&) {}
 void shoot(World&, Actor&, const Node&, Angle) {}
 void setWeapon(World&, int) {}
 Node* World::effect(Models, int) { return nullptr; }
-// cheats.cpp
-void makeCheats(World&) {}
-void makeClock(World&) {}
-// panel.cpp, audiokey.cpp
-void Panel::draw(Canvas&) {}
-void AudioKey::hum() {}
-void AudioKey::open() {}
-void AudioKey::draw(Canvas&) {}
 }  // namespace foot

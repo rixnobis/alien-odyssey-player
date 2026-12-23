@@ -34,7 +34,7 @@ void runTerminal(World& w) {
 Terminals::Terminals(World& w)
     : world_(w), host_(w.host), program_(w.program), controls_(w), writer_{sprites_, w.program, Letters::Terminal} {
     sprites_.load(w.stage.data, "TERMINAL/DATA/SFONT.BIN", LETTERS);
-    for (Canvas& c : screens_) c.resize(Screen::W, Screen::H);
+    screen_.resize(Screen::W, Screen::H);
 }
 
 Terminals::Page& Terminals::load(uint32_t at) {
@@ -72,8 +72,7 @@ uint32_t Terminals::openFiles() {
 // The picture is ready; it stays until the given time.
 void Terminals::swap(double until) {
     host_.scr.px = {};
-    std::ranges::copy(canvas().px, host_.scr.px.begin());
-    next_ ^= 1;
+    std::ranges::copy(screen_.px, host_.scr.px.begin());
     host_.showUntil(until);
     world_.readKeys();
 }
@@ -105,13 +104,13 @@ void Terminals::run() {
     world_.sound(START, nullptr, 0, &sound_);
     bool wait = true;
     for (bool first = true; !leaving_; first = false) {
-        canvas().px = back_.px;
+        screen_.px = back_.px;
         findButton();
         draw();
         if (filmOn_ && !filmWaits_) loopFilm();
-        if (!cage_) canvas().draw(sprites_.at(POINTER + onButton_), x_, y_);
+        if (!cage_) screen_.draw(sprites_.at(POINTER + onButton_), x_, y_);
         drawMessage();
-        world_.drawSubtitle(canvas(), colours_.data());
+        world_.drawSubtitle(screen_, colours_.data());
         swap(film_.isOpen() ? filmStart_ + film_.nextTime() : host_.now() + PICTURE);
         if (first) fade(colours_);
         if (world_.level.name == Level::Commbunk) world_.sayOnce(2, 0x89);
@@ -123,7 +122,7 @@ void Terminals::run() {
     film_.close();
     host_.audio.stopFilm();
     fade(Stage::black());
-    std::ranges::fill(canvas().px, uint8_t{0});
+    std::ranges::fill(screen_.px, uint8_t{0});
     swap(host_.now());
     world_.stopSound(sound_);
 }
@@ -151,8 +150,8 @@ void Terminals::drawMessage() {
         return;
     }
     message_--;
-    if (messageAt_ == OnTop) write(messageText_, 160, 25, Put::Middle);
-    else write(messageText_, 184, 110, Put::Middle);
+    if (messageAt_ == OnTop) writer_.write(screen_, messageText_, 160, 25, Put::Middle);
+    else writer_.write(screen_, messageText_, 184, 110, Put::Middle);
 }
 
 // ---- the pointer ----
@@ -267,7 +266,7 @@ bool Terminals::filmPicture() {
     host_.audio.queueFilm(film_.sound, film_.rate);
     for (int y = 0; y < film_.h && FILM_Y + y < Screen::H; y++)
         std::copy_n(&film_.px[(size_t)y * (size_t)film_.w], std::min(film_.w, Screen::W - FILM_X),
-                    &canvas().at(FILM_X, FILM_Y + y));
+                    &screen_.at(FILM_X, FILM_Y + y));
     if (film_.newPalette) {
         std::copy(film_.palette.begin() + HALF * 3, film_.palette.end(), colours_.begin() + HALF * 3);
         host_.scr.dac = colours_;
@@ -279,7 +278,7 @@ bool Terminals::filmPicture() {
 void Terminals::loopFilm() {
     for (int tries = 0; tries < 2; tries++) {
         if (!film_.isOpen()) openFilm();
-        if (mix_ != NotMixed) canvas().draw(sprites_.at(WINDOW), WINDOW_X, WINDOW_Y);
+        if (mix_ != NotMixed) screen_.draw(sprites_.at(WINDOW), WINDOW_X, WINDOW_Y);
         if (filmPicture()) return;
         film_.close();
         if (mix_ != NotMixed) return mixtureOver();
@@ -304,10 +303,10 @@ void Terminals::show(uint32_t film) {
     quiet_ = true;
     filmName_ = program_.text(film);
     openFilm();
-    canvas().px = back_.px;
+    screen_.px = back_.px;
     for (;;) {
         draw();
-        canvas().draw(sprites_.at(WINDOW), WINDOW_X, WINDOW_Y);
+        screen_.draw(sprites_.at(WINDOW), WINDOW_X, WINDOW_Y);
         if (!filmPicture()) break;
         swap(filmStart_ + film_.nextTime());
     }

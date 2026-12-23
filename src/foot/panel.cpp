@@ -225,6 +225,7 @@ void Panel::choose() {
         case Leave:
             page_ = Main;
             if (leaveRow_ == 0) {
+                world_.left = true;
                 world_.player.result = 2;
                 open_ = false;
             }
