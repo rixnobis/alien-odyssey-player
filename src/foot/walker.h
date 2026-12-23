@@ -39,7 +39,7 @@ class Walker : public Fighter3D {
         Angle bend;                 // walks on when he is off by less
         int circle;                 // a full turn as he counts it
         Angle facing;               // how the model is turned
-        bool oneWay;                // when he turns too far he goes on around; and he faces the player exactly, not a point
+        bool oneWay;                // goes on around when he turned too far; turns exactly to the player, not to a point
         int turnLeft;               // the wish; the next one is to turn right
         Fix radius;
         Fix close;                  // from here on he strikes
@@ -70,6 +70,8 @@ class Walker : public Fighter3D {
     virtual int choose(int done);
     virtual void throws(uint8_t) {}   // before he takes his step
     virtual void shoots(uint8_t) {}   // after it
+    virtual unsigned slideFlags() const { return flags; }
+    virtual bool twoFeet() const { return false; }  // that sound different
 
     void strike();
     void hurtPlayer();
@@ -112,10 +114,6 @@ class Walker : public Fighter3D {
     void stepSounds(uint8_t events);
     template <class F>
     void eachPrize(F f);
-
-  protected:
-    virtual unsigned slideFlags() const { return flags; }
-    virtual bool twoFeet() const { return false; }  // that sound different
 };
 
 // The direction a part points to, seen from above.
