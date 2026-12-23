@@ -82,5 +82,7 @@ make
 
 MIT, see [LICENSE](LICENSE). SDL, Dear ImGui, [Nuked-OPL3](https://github.com/nukeykt/Nuked-OPL3) and
 [TinySoundFont](https://github.com/schellingb/TinySoundFont) are submodules with their own licences. Nuked-OPL3, which
-makes the Sound Blaster's music, is LGPL 2.1.
+makes the Sound Blaster's music, is LGPL 2.1. The models of the parts on foot are drawn the way
+[BRender](https://github.com/foone/BRender-v1.1.2) does it, after its published source, which is
+[MIT](third_party/BRender/LICENSE) too.
 *Alien Odyssey* belongs to its owners; this project is not connected to them.

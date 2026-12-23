@@ -76,6 +76,7 @@ class ModelStore {
     void show(Instance& i);
     void showEffect(Instance& i);
     void showOn(Instance& i, Instance& body);  // it goes where the body goes; its matrix is seen from there
+    void hide(Instance& i);      // out of the picture for now
     void release(Instance*& i);  // out of the picture, to be used again; sets the pointer to null
     void releaseAll();
 
@@ -101,7 +102,7 @@ class ModelStore {
     void open(ModelSet& s);
     void closeUnused();
     Instance& make(ModelSet& s);
-    void hide(Instance& i);
+    void remove(Instance& i);
     void collect();
 };
 

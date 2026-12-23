@@ -3,6 +3,7 @@
 //
 // MIT License
 //
+// Copyright (c) 1995 Argonaut Software Limited
 // Copyright (c) 2022 Foone Turing
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -22,8 +23,6 @@
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
-//
-// Copyright (c) 1995 Argonaut Software Limited
 #include "render.h"
 
 #include <algorithm>
@@ -284,7 +283,7 @@ struct Triangle {
     Triangle(const Point* p, const Point* q, const Point* r, int width)
         : a(p), b(q), c(r), xa(p->x >> 16), ya(p->y >> 16), xb(q->x >> 16), yb(q->y >> 16), xc(r->x >> 16),
           yc(r->y >> 16), whole(xa, ya, xc, yc, width), upper(xa, ya, xb, yb, width), lower(xb, yb, xc, yc, width),
-          area((int)((uint32_t)upper.distance * (uint32_t)whole.rows - (uint32_t)whole.distance * (uint32_t)upper.rows)) {}
+          area((int)((int64_t)upper.distance * whole.rows - (int64_t)whole.distance * upper.rows)) {}
 
     int64_t across(Fix ab, Fix ac) const { return (int64_t)ab * whole.rows - (int64_t)ac * upper.rows; }
     int64_t along(Fix ab, Fix ac) const { return (int64_t)ac * upper.distance - (int64_t)ab * whole.distance; }
@@ -388,7 +387,8 @@ void Painter::drawTextured(const TextureMap& map, const Point& p, const Point& q
 
     const int w = map.w, h = map.h;
     Texel rowU(u.now, w), rowV(v.now, h);
-    const Texel uDown[2] = {{u.down, w}, {add(u.down, u.right), w}}, vDown[2] = {{v.down, h}, {add(v.down, v.right), h}};
+    const Texel uDown[2] = {{u.down, w}, {add(u.down, u.right), w}};
+    const Texel vDown[2] = {{v.down, h}, {add(v.down, v.right), h}};
     const Texel uStep(rightwards ? u.right : negative(u.right), w), vStep(rightwards ? v.right : negative(v.right), h);
     const uint8_t* const texels = map.px.data();
 
@@ -688,7 +688,8 @@ void Scene::drawGroup(const Mesh& m, const Mesh::Group& g, const Material& byDef
         const Mesh::Face& f = m.faces[g.firstFace + i];
         bool front;
         if (whole && !material.twoSided) {  // a face seen exactly from the side is left out only here
-            const int64_t d = (int64_t)f.normal[0] * eye_.x + (int64_t)f.normal[1] * eye_.y + (int64_t)f.normal[2] * eye_.z;
+            const int16_t(&n)[3] = f.normal;
+            const int64_t d = (int64_t)n[0] * eye_.x + (int64_t)n[1] * eye_.y + (int64_t)n[2] * eye_.z;
             front = (Fix)(d >> 15) > f.distance;
         } else {
             front = dot(f.normal, eye_) >= f.distance;
