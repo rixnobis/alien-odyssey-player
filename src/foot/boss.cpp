@@ -21,7 +21,7 @@ constexpr Fix MOST_HARM = fix(10);
 constexpr const char* AROUND[7] = {"barrel01", "barrel02", "barrel03", "barrel04", "barrel05", "barrel06", "barrel07"};
 constexpr int AROUND_YAWS[7] = {0x7ff8, -0x5b6b, -0x36f3, -0x1256, 0x1257, 0x36f4, 0x5b5b};
 constexpr Power AROUND_POWER{fix(4), 2, 0x71c}, GUN_POWER{fix(5), 4, 0x71c};
-constexpr int WINGS = 0x43, FALLS = 0x44, HURT = 0x45, SHOTS_AROUND = 0x16, SHOT = 0x17;
+constexpr int WINGS = 0x43, FALL_SOUND = 0x44, HURT = 0x45, SHOTS_AROUND = 0x16, SHOT_SOUND = 0x17;
 
 template <class T>
 void moveOn(T (&p)[4]) {
@@ -207,7 +207,7 @@ void Boss::die() {
     std::fill(zs_ + 1, zs_ + 4, zs_[0]);
     posture_ = wish_ = Dead;
     start(DEATH);
-    world.sound(FALLS, nullptr, 0, &sound_);
+    world.sound(FALL_SOUND, nullptr, 0, &sound_);
     world.moveSound(sound_, {126, 64});
     step_ = 0;
 }
@@ -309,7 +309,7 @@ void Boss::finish(const Actor& psaph) {
 void Boss::shootFrom(const Node* gun) {
     if (gun) shoot(world, *this, *gun, yaw, GUN_POWER);
     count_--;
-    world.sound(SHOT, gun, 0, &shotSound_);
+    world.sound(SHOT_SOUND, gun, 0, &shotSound_);
 }
 
 void Boss::run() {

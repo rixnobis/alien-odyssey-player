@@ -13,7 +13,7 @@ namespace {
 
 // Sprites
 constexpr int FRAME = 0x23e, BADGE = 0x23f, KEY = 0x240, HANDS = 0x241, DIGITS = 0x24b, PER_CENT = 0x255, COLON = 0x256,
-              HEART = 0x257, MENU = 0x25b, TUNES = 0x25c;  // the last are the audio key's
+              HEART = 0x257, MENU = 0x25b, AUDIO_KEY_ART = 0x25c;
 
 // Lists of a word in the six languages
 constexpr uint32_t OPTIONS = 0xc64c2, LEAVE = 0xc650a, SUBTITLES = 0xc653a, MUSIC = 0xc659a, EFFECTS = 0xc65ca,
@@ -46,7 +46,7 @@ Panel::Panel(World& w) : world_(w), writer_{sprites, w.program} {
     sprites.load(d, "GLOBAL/FONT.BIN", 0);
     sprites.load(d, "GRAPHICS/PANEL/PANEL.BIN", FRAME);
     sprites.load(d, "GRAPHICS/PANEL/SAVEGAME.BIN", MENU);
-    sprites.load(d, "GRAPHICS/AUDIOKEY/AUDIOKEY.BIN", TUNES);
+    sprites.load(d, "GRAPHICS/AUDIOKEY/AUDIOKEY.BIN", AUDIO_KEY_ART);
 }
 
 // ---- over the rooms ----
@@ -130,6 +130,17 @@ bool Panel::waits() {
 bool Panel::lookAtInput(bool repeats) {
     if (waits()) return false;
     heldButton_ = chosen_ = world_.readPointer();
+    if (world_.typedOnce(ESCAPE)) {  // the way back, which the original has only for the saved games
+        if (page_ != Main) {
+            page_ = Main;
+            return false;
+        }
+        const int row = row_;
+        row_ = ReturnRow;
+        choose();
+        row_ = row;
+        return false;
+    }
     if (world_.typed(UP)) {
         world_.pointerY = 90;
         if (!repeats) heldKey_ = UP;
@@ -315,8 +326,8 @@ void Panel::slotsMenu(Canvas& c) {
         heldButton_ = true;
     }
     drawSlots(c);
-    if (waits()) return;
-    slotInput();
+    if (!waits()) slotInput();
+    world_.host.typing = slots_ != NoSlots && step_ == Typing;
 }
 
 void Panel::drawSlots(Canvas& c) {

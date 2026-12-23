@@ -170,7 +170,8 @@ class World {
     void soundAt(int n, const Vector& place, int surface = 0, Sound* handle = nullptr, bool loop = false);
     void stopSound(const Sound& handle);
     void moveSound(const Sound& handle, Hearing h);  // of one that is on
-    Hearing hear(const Vector& place) const;         // from the camera that is on
+    Hearing hear(const Vector& place) const;         // from `camera`
+    Camera camera;  // of the picture before this one; in a new room still that of the old one
     void sayOnce(int flag, int n);  // a line that is spoken only the first time
     bool speaking() const { return heard_.left != 0; }  // a line is on
     void sayGotcha();               // sometimes, when an enemy dies
@@ -264,6 +265,7 @@ class World {
     size_t firstPlace_ = 0;
     Actor* place(std::unique_ptr<Actor> a, size_t first, bool last);
     int viewDrawn_ = -1;
+    int unseen_ = 0;  // pictures in a row without a view
     std::vector<uint16_t> depth_;
     void draw();
     void useTerminal();

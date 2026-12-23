@@ -111,6 +111,7 @@ class OplSynth : public MusicSynth {
     const int slotCount_;
     const int voiceCount_;
     opl3_chip chip_;
+    float level_[2] = {};  // the middle of each side
     std::vector<uint8_t> bank_;
     std::map<uint16_t, Timbre> timbres_;
     std::array<Slot, maxSlots> slots_;

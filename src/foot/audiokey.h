@@ -37,7 +37,7 @@ class AudioKey {
     int right_ = 0;               // how many notes were
     Result result_ = Open;
     int judge_ = 0, leave_ = 0;   // pictures until then
-    int heldKey_ = 0;             // nothing happens before it was let go
+    int heldKey_ = USE;    // nothing happens before it was let go; the first time that is asked of this one
     bool heldButton_ = false;
 
     Actor* hummer_ = nullptr;     // the door that hums or has done so

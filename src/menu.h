@@ -43,7 +43,8 @@ class Menu : public Stage {
     int top(const Page& p) const;  // of the first row
     void draw(int leaving = -1, int level = 2);
     void select(int row);
-    void open(int page, int row = 0);
+    void open(int page, int row = KEEP);  // without a row it is the one that was selected there before
+    static constexpr int KEEP = -1;
     bool choose(Choice& result);  // true to leave the menu
     void say(uint32_t table);
     void adjust(uint32_t title, int& value);

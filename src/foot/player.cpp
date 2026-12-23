@@ -1,5 +1,7 @@
 #include "player.h"
 
+#include <algorithm>
+
 #include "audiokey.h"
 #include "panel.h"
 #include "weapons.h"
@@ -44,6 +46,7 @@ Psaph::Psaph(World& w) : Actor(w, PSAPH, PUSHED | KNOWN) {
     gun_ = body->part("gunflare");
     head_ = body->part("m-head");
     w.view = p.view;
+    w.camera = w.files.cameras[(size_t)std::clamp(p.view, 0, RoomFiles::VIEWS - 1)];
 }
 
 Psaph::~Psaph() { world.models.release(body); }

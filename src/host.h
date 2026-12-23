@@ -60,6 +60,7 @@ class Host {
     std::function<void()> menus;   // extra menus in the bar
     std::function<void()> panels;  // extra windows
     bool showDebug = false, squarePixels = false;
+    bool typing = false;  // a name is being typed: no letter does anything else
     bool running() const { return game_; }
     void drawIdle();  // one interface frame while no game is running
     void reset();     // forget what the game that was left had going on

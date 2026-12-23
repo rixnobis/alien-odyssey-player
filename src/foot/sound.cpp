@@ -201,7 +201,7 @@ void World::holdLoops(bool on) {
 
 // How near it is comes from the depth in the picture, and what is behind the camera is heard on the other side.
 Hearing World::hear(const Vector& place) const {
-    const Renderer::Seen s = Renderer::project(files.cameras[(size_t)std::max(view, 0)], place);
+    const Renderer::Seen s = Renderer::project(camera, place);
     const double w = s.w;
     const float across = (float)(s.x / w);
     float side = 126, depth = (float)(-1.0 - s.z / w);
