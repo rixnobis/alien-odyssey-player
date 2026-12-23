@@ -155,11 +155,13 @@ Stage::End Stage::playFilm(const std::string& name, Show how) {
         if (end != End::Finished) {
             fader.start(host.scr.dac, black());
             fadeTune();
-            host.audio.stopFilm();
             left = 8;
         }
     }
-    if (end != End::Finished) host.scr.dac = black();
+    if (end != End::Finished) {
+        host.scr.dac = black();
+        host.audio.stopFilm();
+    }
     return end;
 }
 

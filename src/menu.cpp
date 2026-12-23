@@ -9,7 +9,7 @@
 
 namespace {
 
-constexpr uint32_t EASY_WORDS = 0x8aa3c, HARD_WORDS = 0x8aa54, FX_VOLUME = 0x8a17c + 12 + 12, MUSIC_VOLUME = FX_VOLUME + 12;
+constexpr uint32_t EASY_WORDS = 0x8aa3c, HARD_WORDS = 0x8aa54, FX_VOLUME = 0x8a904, MUSIC_VOLUME = 0x8a8d4;
 constexpr uint32_t EMPTY_WORDS = 0x8b744, UNDEFINED_WORDS = 0x8b75c;
 constexpr uint32_t CREDITS = 0x8a5a4, CREDITS_TIMES = 0x89d34;
 constexpr uint32_t LETTERS = 0x8a350, SECRET_WORD = 0x8a348;
@@ -143,7 +143,7 @@ void Menu::adjust(uint32_t title, int& value) {
     bool held = true;
     for (;;) {
         screen_.px = back_.px;
-        drawText(screen_, font, words((uint32_t)program.at(title)), 160, 85, Align::Centre, 255, shade, Shade::SOLID);
+        drawText(screen_, font, words(title), 160, 85, Align::Centre, 255, shade, Shade::SOLID);
         drawText(screen_, font, std::to_string(value), 160, 100, Align::Centre, 255, shade, Shade::SOLID);
         showScreen();
         host.show(RETRACE);
