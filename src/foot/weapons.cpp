@@ -253,7 +253,7 @@ void Shot::direct(const Vector& start, const Vector& aim, int colour) {
         i->showOnly(colour % 5);
         i->root.material = world.models.material(Models::Effects, colour);
         i->root.matrix = shape;
-        world.models.show(*i);
+        world.models.showEffect(*i);
     }
 }
 
@@ -494,7 +494,7 @@ class Spit : public Flyer {
         body_->root.material = w.models.material(Models::Spit, 0);
         body_->root.matrix = Matrix::turnedY(yaw);
         body_->root.matrix.setPlace(at);
-        w.models.show(*body_);
+        w.models.showEffect(*body_);
     }
     void run() override;
 
