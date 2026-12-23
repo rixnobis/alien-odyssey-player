@@ -19,7 +19,7 @@ inline int whole(Fix a) { return a / ONE; }                               // tow
 
 Fix sine(Angle a);
 Fix cosine(Angle a);
-Angle arcTangent(Fix a);
+Angle arcSine(Fix a);  // of half the sine, 0x8000 for 1
 Fix length(Fix a, Fix b);
 Fix length(Fix a, Fix b, Fix c);
 

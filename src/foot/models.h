@@ -10,6 +10,7 @@
 
 namespace foot {
 
+struct TextureMap;
 struct Mesh;      // points and triangles of one part
 struct Material;  // how a surface takes the light, and its picture
 
@@ -48,12 +49,17 @@ struct Instance {
     int frame = -1;  // the next one to show
     Node root;       // draws nothing itself as a rule; the parts hang on it
     std::vector<Node> parts;
+    std::vector<size_t> order;       // in which the parts are drawn, those that are not shown too
+    std::vector<Instance*> carried;  // what hangs on the root of this one, drawn before the parts
+    bool taken = false;
 
     void start(int number, int from = 0);
     bool atEnd() const;  // all pictures of the animation were shown
+    int length() const;  // how many pictures it has
     // Shows the next picture; starts again after the last one.
     Step step();
     Node* part(const char* name);  // or null
+    void showPart(size_t part);    // one that was hidden is drawn before all others from now on
     void showOnly(int part);
 };
 
@@ -66,7 +72,11 @@ class ModelStore {
 
     // A body to use; it is not in the picture before show(). The place in the picture's order is that of show().
     Instance* take(Models kind);
+    // What was shown last is drawn first, and in front where two things are equally far away the later one wins. All
+    // shots and explosions are drawn before the bodies.
     void show(Instance& i);
+    void showEffect(Instance& i);
+    void showOn(Instance& i, Instance& body);  // it goes where the body goes; its matrix is seen from there
     void release(Instance*& i);  // out of the picture, to be used again; sets the pointer to null
     void releaseAll();
 
@@ -82,8 +92,18 @@ class ModelStore {
   private:
     std::vector<std::unique_ptr<ModelSet>> sets_;
     std::vector<std::unique_ptr<Instance>> all_;
-    std::vector<Instance*> shown_;
+    std::vector<Instance*> effects_, bodies_, shown_;
     Bytes palette_, shades_;
+    int age_ = 0, rank_ = 0;  // of the set and the material that was loaded last
+
+    std::vector<ModelSet*> loaded() const;
+    const TextureMap* findMap(const std::string& name) const;  // names in capital letters
+    Material* findMaterial(const std::string& name) const;
+    void open(ModelSet& s);
+    void closeUnused();
+    Instance& make(ModelSet& s);
+    void hide(Instance& i);
+    void collect();
 };
 
 }  // namespace foot

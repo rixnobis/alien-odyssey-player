@@ -7,6 +7,8 @@
 class OnFoot : public Stage {
   public:
     OnFoot(Host& host, const Settings& settings);
+    std::string saveFolder;  // where saved games are; without one there are none
+    std::function<void(bool subtitles)> keepSettings;  // that were changed in the menu; the volumes are those of the host
     // `script`: a level, or a saved game. Lost, or left from the menu, or won. Throws std::runtime_error when the text is
     // wrong or a file is missing.
     Outcome run(const Bytes& script);
