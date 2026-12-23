@@ -16,6 +16,7 @@ class Ride : public Stage {
     int heat = 0, heatMax = 1;
     int shield = 0, shieldMax = 1;
     bool cannotLose = false;  // for tests
+    virtual std::string state() const = 0;  // of the player, in words
 
   protected:
     Script script_;

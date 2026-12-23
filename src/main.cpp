@@ -13,6 +13,7 @@
 
 #include "forest.h"
 #include "imgui.h"
+#include "mine.h"
 #include "robot.h"
 #include "story.h"
 
@@ -32,6 +33,7 @@ void usage(const char* self) {
                  "  (none)               open the launcher\n"
                  "  --play               the game from its first video, as far as it goes\n"
                  "  --forest             the chase through the forest, with its opening and closing videos\n"
+                 "  --mine               the ride through the mine, the same way\n"
                  "  --video <file>       one video, such as FOREST/VIDEO/FA01.BRP\n"
                  "  --selftest           check what can be checked without the game\n"
                  "  --files              print what was found\n"
@@ -39,7 +41,7 @@ void usage(const char* self) {
                  "  --expert             the harder of the two settings\n"
                  "  --language <0-5>     English, Dutch, German, French, Spanish, Italian\n"
                  "  --soundfont <file>   music on a SoundFont (.sf2) instead of the Sound Blaster\n"
-                 "  --no-intro           start with the chase itself\n"
+                 "  --no-intro           start with the ride itself\n"
                  "  --seed <number>      of the game's random numbers\n"
                  "  --auto               no window: the player plays by itself\n"
                  "  --frames <number>    with --auto, stop after so many pictures\n"
@@ -130,7 +132,7 @@ class Player {
     Audio audio;
     Host host;
     Saved settings;
-    Forest* forest = nullptr;
+    Ride* ride = nullptr;  // the one being played
 
     void save() {
         settings.sound = host.soundVolume;
@@ -188,18 +190,20 @@ class Player {
 
     bool ready() const { return data.exists(Forest::PROGRAM); }
 
-    Outcome playForest(bool intro, bool cannotLose = false) {
-        Forest f(host, settings);
-        f.cannotLose = cannotLose;
+    // One of the two shooting parts.
+    template <class Part>
+    Outcome shoot(bool intro, bool cannotLose = false) {
+        Part part(host, settings);
+        part.cannotLose = cannotLose;
         struct Shown {
-            Forest*& p;
-            Shown(Forest*& p, Forest* f) : p(p) { p = f; }
+            Ride*& p;
+            Shown(Ride*& p, Ride* r) : p(p) { p = r; }
             ~Shown() { p = nullptr; }
-        } shown(forest, &f);
-        Outcome o = f.run(intro);
+        } shown(ride, &part);
+        Outcome o = part.run(intro);
         static constexpr const char* NAMES[] = {"won", "lost", "left"};
-        std::printf("forest: %s, damage %d of %d, ally %d of %d, %d sequences to go\n", NAMES[(int)o], f.damage,
-                    f.damageLimit, f.hits[Forest::Ally], f.limits[Forest::Ally], f.sequencesLeft);
+        std::printf("%s: %s, %s, %d sequences to go\n", Part::PROGRAM, NAMES[(int)o], part.state().c_str(),
+                    part.sequencesLeft);
         return o;
     }
 
@@ -210,9 +214,10 @@ class Player {
 
     void playGame() {
         if (data.exists(Opening::PROGRAM)) Opening(host, settings).run();
-        if (playForest(true) != Outcome::Won) return;
+        if (shoot<Forest>(true) != Outcome::Won) return;
         for (int village : {1, 2})
             if (Village(host, settings, village).run() == Outcome::Left) return;
+        shoot<Mine>(true);
     }
 
     // The launcher: draws until something is picked, runs it, and comes back.
@@ -322,12 +327,13 @@ class Player {
             ImGui::SeparatorText("Play");
             if (ImGui::Button("Play the game")) job_ = [this] { playGame(); };
             for (auto& [name, part] : std::initializer_list<std::pair<const char*, int>>{
-                     {"Opening", 0}, {"Forest", 1}, {"First village", 2}, {"Second village", 3}}) {
+                     {"Opening", 0}, {"Forest", 1}, {"First village", 2}, {"Second village", 3}, {"Mine", 4}}) {
                 ImGui::SameLine();
                 if (!ImGui::Button(name)) continue;
                 job_ = [this, part] {
                     if (part == 0) Opening(host, settings).run();
-                    else if (part == 1) playForest(true);
+                    else if (part == 1) shoot<Forest>(true);
+                    else if (part == 4) shoot<Mine>(true);
                     else Village(host, settings, part - 1).run();
                 };
             }
@@ -347,24 +353,17 @@ class Player {
 
     void debug() {
         if (ImGui::Begin("Debug", &host.showDebug, ImGuiWindowFlags_AlwaysAutoResize)) {
-            if (!forest) {
+            if (!ride) {
                 ImGui::TextUnformatted("nothing is being played");
                 ImGui::End();
                 return;
             }
-            Forest& f = *forest;
-            ImGui::Text("sequence %d, %d of %d to go, picture %d of %d", f.sequence + 1, f.sequencesLeft,
-                        f.sequencesAll, f.film.frame, f.film.frames);
-            ImGui::Text("damage %d of %d, heat %d of %d, shield %d of %d", f.damage, f.damageLimit, f.heat, f.heatMax,
-                        f.shield, f.shieldMax);
-            static constexpr const char* WHO[] = {"enemy 1", "enemy 2", "ally"};
-            for (int i = 0; i < 3; i++) ImGui::Text("%s: %d of %d", WHO[i], f.hits[i], f.limits[i]);
-            for (const Mask::Shape& s : f.film.mask.shapes) {
-                Forest::Target t = f.target(s.kind);
-                ImGui::Text("shape %d at %d,%d, %dx%d: %s", s.kind, s.x, s.y, s.w, s.h,
-                            t.who == Forest::NOBODY ? "nobody" : WHO[t.who]);
-            }
-            ImGui::Checkbox("Nobody of ours can die", &f.cannotLose);
+            Ride& r = *ride;
+            ImGui::Text("sequence %d, %d of %d to go, picture %d of %d", r.sequence + 1, r.sequencesLeft,
+                        r.sequencesAll, r.film.frame, r.film.frames);
+            ImGui::Text("heat %d of %d, shield %d of %d", r.heat, r.heatMax, r.shield, r.shieldMax);
+            ImGui::TextUnformatted(r.state().c_str());
+            ImGui::Checkbox("Nobody of ours can die", &r.cannotLose);
         }
         ImGui::End();
     }
@@ -385,7 +384,7 @@ int run(int argc, char** argv) {
             std::exit(2);
         };
         if (a == "--gamedata") roots.push_back(next());
-        else if (a == "--play" || a == "--forest" || a == "--files" || a == "--selftest") action = a;
+        else if (a == "--play" || a == "--forest" || a == "--mine" || a == "--files" || a == "--selftest") action = a;
         else if (a == "--video") {
             action = a;
             arg = next();
@@ -428,7 +427,7 @@ int run(int argc, char** argv) {
         std::fprintf(stderr, "cannot write to %s\n", recordFolder.c_str());
         return 1;
     }
-    AutoRobot robot(&p->forest, recordFolder.empty() ? nullptr : &recorder);
+    AutoRobot robot(&p->ride, recordFolder.empty() ? nullptr : &recorder);
     robot.loser = lose;
     robot.watcher = watch;
     robot.wild = wild;
@@ -448,7 +447,8 @@ int run(int argc, char** argv) {
     }
     try {
         if (action == "--play") p->playGame();
-        else if (action == "--forest") p->playForest(intro, unhurt);
+        else if (action == "--forest") p->shoot<Forest>(intro, unhurt);
+        else if (action == "--mine") p->shoot<Mine>(intro, unhurt);
         else if (action == "--video") p->playVideo(arg);
         else if (!automatic) p->shell();
     } catch (Quit) {

@@ -18,6 +18,7 @@ struct Input {
     bool moved = false;    // since the last look
     bool fire = false, shield = false;
     int across = 0, along = 0;  // the arrow keys: -1, 0 or 1
+    bool bankLeft = false, bankRight = false;
     bool escape = false, enter = false;
 };
 
@@ -73,7 +74,6 @@ class Host {
     double clock_ = 0, paused_ = 0;
     Input now_, latched_;
     bool pauseKey_ = false, leaving_ = false, quitting_ = false;
-    bool soundOff_ = false, musicOff_ = false;
     uint32_t rng_ = 1;
 
     bool windowed_ = false, game_ = false, barShown_ = false;

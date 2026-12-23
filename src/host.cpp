@@ -108,14 +108,6 @@ void Host::pump() {
                     case SDLK_P:
                         pauseKey_ = !pauseKey_;
                         break;
-                    case SDLK_S:
-                        soundOff_ = !soundOff_;
-                        applyVolumes();
-                        break;
-                    case SDLK_M:
-                        musicOff_ = !musicOff_;
-                        applyVolumes();
-                        break;
                 }
                 if (e.key.scancode == SDL_SCANCODE_LCTRL || e.key.key == SDLK_SPACE) latched_.fire = true;
                 if (e.key.scancode == SDL_SCANCODE_LSHIFT) latched_.shield = true;
@@ -135,6 +127,8 @@ Input Host::input() {
         const bool* keys = SDL_GetKeyboardState(nullptr);
         i.fire |= keys[SDL_SCANCODE_LCTRL] || keys[SDL_SCANCODE_SPACE];
         i.shield |= keys[SDL_SCANCODE_LSHIFT];
+        i.bankLeft = keys[SDL_SCANCODE_A] || keys[SDL_SCANCODE_N];
+        i.bankRight = keys[SDL_SCANCODE_D] || keys[SDL_SCANCODE_M];
         i.across = keys[SDL_SCANCODE_RIGHT] - keys[SDL_SCANCODE_LEFT];
         i.along = keys[SDL_SCANCODE_DOWN] - keys[SDL_SCANCODE_UP];
     }
@@ -151,7 +145,7 @@ Input Host::input() {
 
 void Host::flushInput() { latched_ = {}; }
 
-void Host::applyVolumes() { audio.setVolumes(soundOff_ ? 0 : soundVolume, musicOff_ ? 0 : musicVolume); }
+void Host::applyVolumes() { audio.setVolumes(soundVolume, musicVolume); }
 
 // ---- time ----
 

@@ -514,3 +514,9 @@ void Forest::drawRadar() {
     dot(dotSelf_, selfSeen_, 0, DOT_SELF, 0xd4, dashY_ + 0x2c);
     picture.noClip();
 }
+
+std::string Forest::state() const {
+    auto of = [](int a, int b) { return std::to_string(a) + " of " + std::to_string(b); };
+    return "damage " + of(damage, damageLimit) + ", ally " + of(hits[Ally], limits[Ally]) + ", enemies " +
+           of(hits[Enemy1], limits[Enemy1]) + " and " + of(hits[Enemy2], limits[Enemy2]);
+}

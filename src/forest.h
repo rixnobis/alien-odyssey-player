@@ -11,6 +11,8 @@ class Forest : public Ride {
     Forest(Host& host, const Settings& settings);
     Outcome run(bool intro = true);  // with its opening and closing videos
 
+    std::string state() const override;
+
     // What the enemies' shapes in the pictures are. The numbers are those of the game's tables.
     enum Who { Enemy1, Enemy2, Ally, NOBODY = -1 };
     enum Part { Rider, Bike };

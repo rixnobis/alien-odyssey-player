@@ -56,14 +56,17 @@ void AutoRobot::frame(Host& host, Input& input) {
         input.y = roll(200);
         input.fire = roll(3) != 0;
         input.shield = frames / 20 % 3 == 0;
-    } else if (*forest_ && (*forest_)->playing) {
-        forest(**forest_, input);
+        input.bankLeft = frames / 7 % 5 == 1 || frames / 16 % 6 == 5;
+        input.bankRight = frames / 11 % 4 == 1;
+    } else if (*ride_ && (*ride_)->playing) {
+        if (auto* f = dynamic_cast<Forest*>(*ride_)) forest(*f, input);
+        if (auto* m = dynamic_cast<Mine*>(*ride_)) mine(*m, input);
     } else {
         input.fire = !watcher && frames % 8 == 0;
     }
     if (log.is_open())
         log << (input.moved ? input.x : -1) << ' ' << (input.moved ? input.y : -1) << ' ' << input.fire << ' '
-            << input.shield << '\n';
+            << input.shield << ' ' << input.bankLeft << ' ' << input.bankRight << '\n';
 }
 
 // Shoots what is under the sight unless it is a friend, then goes for the nearest thing that is dangerous.
@@ -100,5 +103,38 @@ void AutoRobot::forest(const Forest& f, Input& input) {
         input.x = s.x + (int)(x / n);
         input.y = s.y + (int)(y / n) + (Screen::H - Forest::H) / 2;
         if (t.part == Forest::Rider) break;
+    }
+}
+
+// Rolls to fit past what comes next, shoots what it can see, and hides from what is about to hit.
+void AutoRobot::mine(const Mine& m, Input& input) {
+    if (loser) return;
+    int off = 0, soon = 1 << 30;  // how far the roll is from fitting, in half a turn, and in how many pictures it has to
+    auto fit = [&](int angle, int when) {
+        if (when < 0 || when >= soon) return;
+        soon = when;
+        off = ((angle + 256) & 511) - 256;
+    };
+    for (const Mine::Turn& t : m.turns) fit(m.roll - t.angle, t.first - m.film.frame);
+    for (const Mine::Object& o : m.objects)
+        if (o.texture >= 0 && o.type == Mine::Bar && o.motion != Mine::Explosion) fit(m.roll + o.orbit, o.z / 128);
+    input.bankRight = off > 40;
+    input.bankLeft = off < -40;
+
+    input.moved = true;
+    input.x = m.cursorX;
+    input.y = m.cursorY + (Screen::H - Mine::H) / 2;
+    input.fire = m.target() != nullptr;
+    int nearest = 1 << 30;
+    for (const Mine::Object* o : m.inSight()) {
+        int x, y;
+        if (o->motion == Mine::Explosion || !o->hits || !m.onScreen(*o, x, y)) continue;
+        const bool shot = o->type >= Mine::Missile && o->type <= Mine::Ball;
+        if (shot && o->z < 600) input.shield = true;
+        const int rank = o->z + (o->type == Mine::Bar ? 1000 : 0);
+        if (rank >= nearest) continue;
+        nearest = rank;
+        input.x = x;
+        input.y = y + (Screen::H - Mine::H) / 2;
     }
 }

@@ -7,6 +7,7 @@
 
 #include "forest.h"
 #include "host.h"
+#include "mine.h"
 
 bool writeWavHeader(FILE* f, uint32_t frames);  // 16-bit stereo at MIX_RATE
 
@@ -31,7 +32,7 @@ class Recorder {
 
 class AutoRobot : public Robot {
   public:
-    AutoRobot(Forest** forest, Recorder* recorder) : forest_(forest), recorder_(recorder) {}
+    AutoRobot(Ride** ride, Recorder* recorder) : ride_(ride), recorder_(recorder) {}
     void frame(Host& host, Input& input) override;
     bool loser = false;    // never fires: the endings of a lost game need testing too
     bool watcher = false;  // sees every video to its end
@@ -39,11 +40,12 @@ class AutoRobot : public Robot {
     bool wild = false;     // moves, fires and hides at random
     int limit = 0;         // stop after so many pictures; 0: never
     int frames = 0;
-    std::ofstream log;     // what it did for each picture: x, y (-1: the pointer did not move), fire, shield
+    std::ofstream log;     // for each picture: x, y (-1: the pointer did not move), fire, shield, bank left, bank right
 
   private:
     std::minstd_rand dice_{1};
-    Forest** forest_;
+    Ride** ride_;
     Recorder* recorder_;
     void forest(const Forest& f, Input& input);
+    void mine(const Mine& m, Input& input);
 };
