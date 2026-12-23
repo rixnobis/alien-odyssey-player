@@ -17,7 +17,7 @@ constexpr int NEAR = 0x25000;       // a missile this big has arrived
 
 }  // namespace
 
-Forest::Forest(Host& host, const Settings& settings) : Stage(host, settings) { load(); }
+Forest::Forest(Host& host, const Settings& settings) : Ride(host, settings) { load(); }
 
 void Forest::load() {
     missiles[1].who = Enemy2;
@@ -44,8 +44,7 @@ void Forest::load() {
     static constexpr const char* TUNES[4] = {"INTRO", "FOREST", "ENDLEVEL", "DEATH"};
     for (size_t i = 0; i < 4; i++) tunes_[i] = needFile(std::string("FOREST/AUDIO/") + TUNES[i] + ".XMI");
 
-    std::string wrong = script_.load(needFile(settings.hard ? "SCRIPTS/NORMFRST.SCT" : "SCRIPTS/EASYFRST.SCT"));
-    if (!wrong.empty()) throw std::runtime_error(wrong);
+    loadScript(settings.hard ? "NORMFRST.SCT" : "EASYFRST.SCT");
 }
 
 Outcome Forest::run(bool intro) {
@@ -67,7 +66,7 @@ Outcome Forest::run(bool intro) {
         quietSounds();
         stopTune();
         if (e == End::Left) o = Outcome::Left;
-        else gameOver();
+        else gameOver(tunes_[3], 75);
     }
     quietSounds();
     stopTune();
@@ -76,47 +75,7 @@ Outcome Forest::run(bool intro) {
     return o;
 }
 
-void Forest::gameOver() {
-    // The last picture, whatever drew it, goes dark; the words come up over it.
-    Canvas last;
-    last.resize(W, H);
-    const int top = (Screen::H - H) / 2;
-    for (int y = 0; y < H; y++)
-        std::copy_n(&host.scr.px[(size_t)(y + top) * Screen::W], W, &last.px[(size_t)y * W]);
-    picture.noClip();
-    for (int level = 4; level > 1; level--) {
-        for (size_t i = 0; i < last.px.size(); i++) picture.px[i] = shade.at(level, 0, last.px[i]);
-        put(picture);
-        host.show(TICK);
-    }
-    last.px = picture.px;
-    uint8_t white = nearestColour(host.scr.dac, 63, 63, 63);
-    for (int level = 1; level <= 4; level++) {
-        picture.px = last.px;
-        drawText(picture, font, line(1), 160, 65, Align::Middle, white, shade, level);
-        put(picture);
-        host.show(TICK);
-    }
-    playTune(tunes_[3]);
-    bool held = true;
-    for (int i = 0; i < 75; i++) {
-        host.show(TICK);
-        Input in = host.input();
-        bool down = in.fire || in.shield;
-        if ((down && !held) || in.escape || in.enter) break;
-        held = down;
-    }
-    fadeTo(black());
-}
-
 // ---- the script ----
-
-int Forest::countSequences() const {
-    int n = 0;
-    for (size_t i = at_; i < script_.commands.size(); i++)
-        n += script_.commands[i].op == Script::Sequence || script_.commands[i].op == Script::Random;
-    return n;
-}
 
 // Runs up to the next video there is something to do in, or something to look at.
 bool Forest::runScript() {
@@ -136,17 +95,10 @@ bool Forest::runScript() {
                 partDamage_[c.at(0)] = c.at(1);
                 break;
             case Script::Shield:
-                shield = shieldMax = c.at(0);
-                shieldDrain_ = c.at(1);
-                shieldCharge_ = c.at(2);
-                shieldDelay_ = c.at(3);
+                setShield(c);
                 break;
             case Script::GunHeat:
-                heatMax = c.at(0);
-                heatUp_ = c.at(1);
-                heatDown_ = c.at(2);
-                hotRate_ = c.at(3);
-                coolRate_ = c.at(4);
+                setGun(c);
                 break;
             case Script::ShotChance:
                 shotChance_ = c.at(0);
@@ -261,51 +213,16 @@ int Forest::pickLeastUsed(uint32_t table, int count) {
 
 // ---- the videos ----
 
-void Forest::openVideo(const std::string& name) {
-    host.audio.stopFilm();
-    needFilm(film, name);
-    if (film.w != W || film.h != H) throw std::runtime_error("Not a video of the forest: " + name);
-    start_ = host.now();
-}
-
-bool Forest::endPicture() {
-    put(picture);
-    fader_.step(host.scr.dac);
-    host.showUntil(start_ + film.nextTime());
-    input_ = host.input();
-    if (!input_.escape) return true;
-    double asked = host.now();
-    bool leave = askToLeave(true);
-    start_ += host.now() - asked;
-    return !leave;
-}
-
-// A video with nothing to do in it. Meanwhile the gun cools and the shield fills up.
-bool Forest::runScene(const std::string& name, bool canSkip) {
+void Forest::quietLoops() {
     hush(Alarm);
     hush(ShieldHum);
     alarmed_ = humming_ = false;
-    openVideo(name);
-    bool held = input_.fire || input_.shield;
-    while (film.next()) {
-        host.audio.queueFilm(film.sound, film.rate);
-        picture.px = film.px;
-        coolDown();
-        rechargeShield();
-        if (!endPicture()) return false;
-        bool down = input_.fire || input_.shield || input_.enter;
-        if (canSkip && down && !held) break;
-        held = down;
-    }
-    host.audio.stopFilm();
     aim_ = -1;
-    return true;
 }
 
-Forest::Step Forest::nextPicture() {
+Forest::Step Forest::nextStep() {
     for (;;) {
         while (startSequence_ || startCut_ || startCrash_) {
-            playing = false;
             if (startCut_) {
                 if (!runScene(cutName(cut_), true)) return Step::Left;
                 startCut_ = false;
@@ -335,15 +252,8 @@ Forest::Step Forest::nextPicture() {
                 dash_ = DASH;
             }
         }
-        if (film.next()) {
-            host.audio.queueFilm(film.sound, film.rate);
+        if (nextPicture()) {
             picture.px = film.px;
-            if (first_) {
-                first_ = false;
-                white_ = nearestColour(film.palette, 63, 63, 63);
-                fader_.start(host.scr.dac, film.palette);
-            }
-            playing = true;
             return Step::Picture;
         }
         passed_ = true;
@@ -368,11 +278,10 @@ Outcome Forest::play() {
     shotMissile_ = false;
     pulse_.fill(0);
     pulseAt_ = 0;
-    message_ = 0x24;
-    messageFade_ = Shade::SOLID;
+    startMessage();
     clearScreen();
     for (;;) {
-        switch (nextPicture()) {
+        switch (nextStep()) {
             case Step::Over:
                 return Outcome::Won;
             case Step::Lost:
@@ -391,42 +300,24 @@ Outcome Forest::play() {
 
 // ---- the player ----
 
-void Forest::coolDown() {
-    wait_ = 0;
-    heat = std::max(heat - heatDown_, 0);
-    if (heat < heatMax * 12 >> 4) rate_ = coolRate_;
-}
-
-void Forest::rechargeShield() {
-    if (shieldWait_) shieldWait_--;
-    else shield = std::min(shield + shieldCharge_, shieldMax);
-}
-
 void Forest::control() {
     aim_ = onMissile_ >= 0 ? -1 : film.mask.at(cursorX, cursorY);
     const bool fire = input_.fire;
-    shot_ = shotMissile_ = false;
-    if (fire) {
-        if (wait_) wait_--;
-        if (wait_ == 0) shoot();
-    } else {
-        coolDown();
-        rechargeShield();
-    }
+    shotMissile_ = false;
+    shot_ = pullTrigger(fire);
+    if (shot_) shoot();
 
     guard_ = input_.shield;
-    if (guard_) shieldWait_ = shieldDelay_;
-    else if (fire) rechargeShield();
+    const int left = guard_ ? shield - shieldDrain_ : -1;
     if (guard_ && shield > 0) {
         if (!humming_) noise(ShieldHum, true);
         humming_ = true;
-        shield -= shieldDrain_;
     }
-    if (!guard_ || shield <= 0) {
+    if (left < 0) {
         hush(ShieldHum);
         humming_ = false;
     }
-    shield = std::max(shield, 0);
+    useShield(guard_, fire);
 
     if (input_.moved) {
         cursorX = input_.x;
@@ -437,13 +328,6 @@ void Forest::control() {
 }
 
 void Forest::shoot() {
-    heat += heatUp_;
-    if (heat > heatMax) {
-        heat = heatMax;
-        rate_ = hotRate_;
-    }
-    wait_ = rate_;
-    shot_ = true;
     shotMissile_ = onMissile_ >= 0;
     Target t = target(aim_);
     if (t.who == NOBODY) return;
@@ -629,11 +513,4 @@ void Forest::drawRadar() {
     dot(dotVillage_, villageSeen_, up, DOT_VILLAGE, 0xd4 - side, dashY_ + 0x2c - up);
     dot(dotSelf_, selfSeen_, 0, DOT_SELF, 0xd4, dashY_ + 0x2c);
     picture.noClip();
-}
-
-void Forest::drawMessage() {
-    if (!message_ && !messageFade_) return;
-    drawText(picture, font, line(0), 160, 65, Align::Middle, white_, shade, messageFade_);
-    if (message_) message_--;
-    else messageFade_--;
 }
