@@ -645,11 +645,11 @@ void Valve::explode() {
     World& w = world;
     switch (world.regulatorsDone()) {
         case 1:
-            world.playFilms("reactor1.tab", [&w] { burnOn(w, {}); }, World::STOP_SOUNDS);
+            world.playFilms("reactor1.tab", [&w] { burnOn(w, {}); }, World::HOLD_SOUNDS);
             if (world.level.rooms[LIFT]) world.room(LIFT).colours[DOOR].state = 5;
             break;
         case REGULATORS:
-            world.playFilms("reactor2.tab", [&w] { burnOn(w, [&w] { w.sound(0xa8); }); }, World::STOP_SOUNDS);
+            world.playFilms("reactor2.tab", [&w] { burnOn(w, [&w] { w.sound(0xa8); }); }, World::HOLD_SOUNDS);
             break;
         default:
             burn();
