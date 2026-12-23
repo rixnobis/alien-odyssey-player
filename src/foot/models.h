@@ -25,6 +25,7 @@ struct Node {
     const Material* material = nullptr;  // for faces that have none of their own
     bool shown = true;
     int style = 0;  // 0 filled, 3 only the edges
+    const Node* parent = nullptr;  // of a part: the root of its body
 };
 
 // What the bits of a picture of an animation mean.
@@ -76,7 +77,7 @@ class ModelStore {
 
     const uint8_t* palette() const { return palette_.data(); }  // 128 colours, 8 bits each of red, green, blue
     const uint8_t* shades() const { return shades_.data(); }    // 64 rows of 256
-    static Matrix toWorld(const Instance& i, const Node& part);
+    static Matrix toWorld(const Node& n);  // of a part with its body, or of a root
 
   private:
     std::vector<std::unique_ptr<ModelSet>> sets_;
