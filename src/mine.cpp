@@ -65,7 +65,7 @@ void Mine::load() {
     double step = 0;
     const uint64_t bits = (uint32_t)program.at(SINE_STEP) | (uint64_t)(uint32_t)program.at(SINE_STEP + 4) << 32;
     std::memcpy(&step, &bits, sizeof step);
-    for (size_t i = 0; i < sine_.size(); i++) sine_[i] = (int)std::lrint(std::sin((double)i * step) * 65536);
+    for (size_t i = 0; i < sine_.size(); i++) sine_[i] = (int)(std::sin((double)i * step) * 65536);
 
     static constexpr const char* SOUNDS[NOISES] = {"WEAPON", "DAMAGE2", "SHIELD", "MINEHIT", "DESTROY",
                                                    "LAUNCH2", "MIDAIR", "COLLISI3", "CLUNK3", "CLUNK4",
@@ -79,7 +79,7 @@ void Mine::load() {
 Outcome Mine::run(bool intro) {
     if (intro) {
         playTune(tunes_[IntroTune]);
-        if (playFilms("MINE/DATA/INTRO.SCR", {.colours = Colours::FadeIn, .shadedQuestion = false}) == End::Left)
+        if (playFilms("MINE/DATA/INTRO.SCR", {.shadedQuestion = false}) == End::Left)
             return Outcome::Left;
     }
     host.scr.dac = black();
@@ -214,6 +214,7 @@ Outcome Mine::play() {
     kicks_ = KICKS_RIGHT;
     startMessage();
     clearScreen();
+    input_ = host.input();
     for (;;) {
         switch (nextStep()) {
             case Step::Over:
@@ -259,8 +260,12 @@ Outcome Mine::play() {
 
 // ---- drawing the tunnel and what is in it ----
 
+// The table of sines is a little off from 1024 on, and the original looks up both of its steps in it. That is why the
+// left half of the picture sits a line higher than the right one when the craft is level.
 void Mine::drawTunnel() {
     const int s = sine_[(size_t)roll], c = sine_[(size_t)roll + 256];
+    const size_t back = (size_t)around(roll - 256);
+    const int across = -sine_[back], down = -sine_[back + 256];
     const int cx = 128 + program.shortAt(WOBBLE, wobbleX_), cy = 128 + program.shortAt(WOBBLE, wobbleY_);
     for (int y = 0; y < BOTTOM; y++) {
         const int from = MIDDLE_X - 128 + program.at(WINDOW_LEFT, BOTTOM - 1 - y) / 14;
@@ -268,7 +273,7 @@ void Mine::drawTunnel() {
         const int dy = y - MIDDLE_Y;
         for (int x = std::max(from, 0); x < std::min(to, (int)W); x++) {
             const int dx = x - MIDDLE_X;
-            const int u = (cx << 16) + dx * c + dy * s, v = (cy << 16) - dx * s + dy * c;
+            const int u = (cx << 16) + dx * across + dy * s, v = (cy << 16) + dx * down + dy * c;
             picture.at(x, y) = film.px[(size_t)(v >> 16 & 255) * 256 + (size_t)(u >> 16 & 255)];
         }
     }
@@ -305,7 +310,7 @@ void Mine::drawObjects() {
     for (size_t i = drawn_.size(); i-- > 0;) {
         Object& o = *drawn_[i];
         const size_t a = (size_t)around(roll + o.orbit);
-        const int s = sine_[a], c = sine_[a + 256];
+        const int s = sine_[a], c = sine_[(a + 256) & 1023];
         const int x = low((o.x * c >> 16) - (o.y * s >> 16)), y = low((o.y * c >> 16) + (o.x * s >> 16));
         const int light = o.z < 0xc00 ? 4 : o.z < 0xd00 ? 3 : o.z < 0xe00 ? 2 : o.z < 0xf00 ? 1 : 0;
         // What the sight points at is what changes the colour under it.
