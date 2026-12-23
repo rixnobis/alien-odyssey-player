@@ -84,9 +84,9 @@ void FootRobot::frame(World& w, Input& input) {
         still_ = 0;
     }
     if (w.audioKey->on) return playKey();
-    if (++since_ % 100 == 0) {
+    if (++since_ % 10 == 0) {
         news = "at " + std::to_string((int)here().x) + "," + std::to_string((int)here().z) + " life " +
-               std::to_string(me_->life / ONE);
+               std::to_string(me_->life / ONE) + " yaw " + std::to_string(me_->yaw) + " thing " + std::to_string(units((Fix)lastLife_));
         if (const Actor* a = pickEnemy(2000))
             news += " enemy " + std::to_string(a->type) + " at " + std::to_string(a->x / ONE) + "," +
                     std::to_string(a->z / ONE) + " life " + std::to_string(a->life / ONE);
