@@ -227,7 +227,6 @@ class World {
     std::unique_ptr<Panel> panel;
     std::unique_ptr<Terminals> terminals;  // since the first use of one
     int cameFrom = -1;      // the room before this one
-    Player beforeLastFight;  // as the player came into the last room: what a game that is saved there starts with
     bool blueSuit = false;  // the player's skin is the one covered with slime
     bool toPrison = false;  // the cage was opened: the last fight
     bool terminal = false;  // the player uses a terminal: a screen of its own

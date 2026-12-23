@@ -4,8 +4,8 @@
 
 namespace foot {
 
-// Something that can be shot. A hit takes from `*life` and sets the flag HIT; the rest is done by the thing itself in its
-// next turn. `life` is in the room's record, not in Actor::life.
+// Something that can be shot. A hit takes from `*life` and sets the flag HIT; the rest is done by the thing itself in
+// its next turn. `life` is in the room's record, not in Actor::life.
 class Thing : public Actor {
   public:
     struct Target {
@@ -28,8 +28,8 @@ class Pane : public Actor {
     Window& window;
 };
 
-// Something falls down from a part of somebody (`from`): in the air it goes away from x, z, or towards it when `from` is
-// in a wall. The items are numbered by their bits in Player::items. It stays in the room as an object.
+// Something falls down from a part of somebody (`from`): in the air it goes away from x, z, or towards it when `from`
+// is in a wall. The items are numbered by their bits in Player::items. It stays in the room as an object.
 void dropPickup(World& w, int item, const Node& from, Fix x, Fix z);
 
 // Two guns that turn; see guns.cpp.

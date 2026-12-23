@@ -35,7 +35,7 @@ bool all(const T (&p)[4], T v) {
 }  // namespace
 
 Boss::Boss(World& w) : Actor(w, BOSS, KNOWN), body_(w.models.take(Models::Boss)) {
-    w.beforeLastFight = w.player;
+    w.level.beforeLastFight = w.player;
     life = w.stage.settings.hard ? fix(150) : fix(100);
     radius = WIDTH;
     yaw = 0xbff4;
