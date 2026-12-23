@@ -46,6 +46,7 @@ class Psaph : public Actor {
     void idle();
     void die();
     Step move();
+    bool pulls(const Colour& c) const;  // takes him to its height
     void land(int colour);
     void fall(int colour);
     void rest();             // endings: a floor that hurts, the picture's place, the saved state

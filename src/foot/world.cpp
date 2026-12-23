@@ -228,15 +228,17 @@ void World::draw() {
         drawFilm(c);
         return;
     }
-    if (view < 0) return;
-    const Room::View& v = room().views[view][room().variant ? 1 : 0];
-    if (view != viewDrawn_) {
-        viewDrawn_ = view;
-        files.setView(view);
-        setBackground(v.volume, v.pan);
+    // Right after a room was entered there is no view yet, only what is drawn over it.
+    if (view >= 0) {
+        const Room::View& v = room().views[view][room().variant ? 1 : 0];
+        if (view != viewDrawn_) {
+            viewDrawn_ = view;
+            files.setView(view);
+            setBackground(v.volume, v.pan);
+        }
+        files.draw(c, depth_);
+        renderer.draw(models, files.cameras[(size_t)view], {(Angle)v.lightX, (Angle)v.lightY, v.light}, c, depth_);
     }
-    files.draw(c, depth_);
-    renderer.draw(models, files.cameras[(size_t)view], {(Angle)v.lightX, (Angle)v.lightY, v.light}, c, depth_);
     panel->draw(c);
     drawSubtitle(c);
     audioKey->draw(c);
