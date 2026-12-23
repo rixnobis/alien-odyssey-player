@@ -4,7 +4,7 @@ BUILD ?= Release
 PACKAGES := sdl3
 IMGUI_DIR := third_party/imgui
 
-SRCS := $(wildcard src/*.cpp)
+SRCS := $(wildcard src/*.cpp src/foot/*.cpp)
 SRCS += $(IMGUI_DIR)/imgui.cpp
 SRCS += $(IMGUI_DIR)/imgui_demo.cpp
 SRCS += $(IMGUI_DIR)/imgui_draw.cpp

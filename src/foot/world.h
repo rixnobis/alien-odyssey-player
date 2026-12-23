@@ -1,0 +1,178 @@
+// What goes on in the rooms: a hundred places for actors, which all have their turn in every picture, one after the other.
+// Everything is an actor: the player, enemies, shots, doors, films and fades.
+#pragma once
+#include <array>
+#include <functional>
+#include <memory>
+#include <string>
+
+#include "../stage.h"
+#include "level.h"
+#include "models.h"
+#include "roomfiles.h"
+
+namespace foot {
+
+class World;
+
+class Actor {
+  public:
+    enum Type : uint8_t {  // the numbers of the original
+        PSAPH = 0, DOOR = 2, CONVEYOR = 3, FAN = 4, SCAN_GUN = 5, BEAM = 6, BEAM_GUN = 7, BLAST_DOOR = 8, PANEL_DOOR = 9,
+        HURT_BOX = 0xa, SHOT = 0xb, LIFT = 0xc, DESTRUCT_BOX = 0xd, INCAPACITATOR = 0xe, STAFF_WORKER = 0xf, FILM = 0x10,
+        FADE = 0x11, CHASM = 0x12, DEADLY_COLOUR = 0x13, ALARM = 0x14, TERMINAL = 0x15, FILM_DOOR = 0x16, LIZARD = 0x18,
+        EFFECT = 0x19, CRYSTAL = 0x1a, SOLDIER = 0x1b, SPIT = 0x1c, TRAIN = 0x1d, TIME_TERMINAL = 0x1e, WALL_POD = 0x1f,
+        GLOBE = 0x20, PICKUP = 0x21, CENTURIAN = 0x22, TRUCK = 0x23, BASE_LEADER = 0x24, CHEATS = 0x25, HEAL = 0x26,
+        ROCK_FALL = 0x27, LIQUID = 0x28, ROCKET = 0x29, REGULATOR = 0x2b, SLIME = 0x2c, ESCORT = 0x2d, DAK_MASTER = 0x2e,
+        SHIELD_FLASH = 0x2f, INCAPGUNNER = 0x30, MINE = 0x31, WINDOW = 0x32, BOSS = 0x33, CLOCK = 0x34
+    };
+    enum Flag : uint16_t {
+        PUSHED = 1,  // by fans and conveyors
+        KNOWN = 2,   // most have it, nothing asks for it
+        DEAD = 4,    // or switched off: nobody runs into it or aims at it
+        LOW = 8,     // fits under a low ceiling
+        // Where the player, or a fighter, was hit
+        HIT_LEFT = 0x10, HIT_RIGHT = 0x20, HIT_FRONT = 0x40, HIT_BACK = 0x80,
+        THROWN_LEFT = 0x100, THROWN_RIGHT = 0x200, THROWN_FRONT = 0x400, THROWN_BACK = 0x800,
+        HIT = 0x1000, REACTS = 0x2000, FALLS = 0x4000, BY_SHOT = 0x8000
+    };
+
+    Actor(World& w, Type type, unsigned flags);
+    virtual ~Actor() = default;
+    Actor(const Actor&) = delete;
+    Actor& operator=(const Actor&) = delete;
+
+    virtual void run() = 0;
+
+    World& world;
+    const Type type;
+    uint16_t flags;
+    int room;  // it goes when the player leaves this one
+    Fix x = 0, z = 0, y = 0;
+    Angle yaw = 0;
+    Fix radius = 0;      // 0: nobody runs into it
+    Fix pushX = 0, pushZ = 0;  // what a fan or a conveyor adds in this picture
+    Fix life = 0;
+    int alarm = 0;       // pictures an enemy still knows where the player is after a hit
+
+    // Whether it is part of the room that is on, and this picture is not one of a film or the menu. Actors of another
+    // room go: after `false`, return at once.
+    bool awake();
+};
+
+// The twelve keys of the parts on foot, by their numbers in the program.
+enum Key { FORWARD, RIGHT, LEFT, BACK, FIRE, USE, CROUCH, RUN, SIDESTEP, DRAW_GUN, JUMP, KEY_AUDIO, KEYS };
+
+struct Going {  // what became of a step
+    Fix x, z;
+    bool stuck;
+};
+
+class World {
+  public:
+    explicit World(Stage& stage);
+    ~World();
+
+    Stage& stage;
+    Host& host;
+    const Program& program;  // 3DGAME.EXE
+    Level level;
+    Player& player = level.player;
+    ModelStore models;
+    Renderer renderer;
+    RoomFiles files;
+
+    int roomNumber = -1;
+    Room& room() { return *level.rooms[(size_t)roomNumber]; }
+    Room& room(int n) { return *level.rooms[(size_t)n]; }
+    bool secondFile() { return room().variant != 0; }
+    int view = -1;
+    int clock = 0;  // pictures since the start of the level
+    bool paused = false;  // a film or the menu is on: nobody but those moves
+
+    // ---- actors ----
+    static constexpr int ACTORS = 100;
+    // Takes the first free place; or the last one, for what has to have its turn after everybody else.
+    template <class T, class... A>
+    T* add(A&&... a) {
+        return static_cast<T*>(place(std::make_unique<T>(*this, std::forward<A>(a)...), false));
+    }
+    template <class T, class... A>
+    T* addLast(A&&... a) {
+        return static_cast<T*>(place(std::make_unique<T>(*this, std::forward<A>(a)...), true));
+    }
+    void remove(Actor& a);  // frees its place at once; it may be called for `this`, as the last thing
+    void removeAll();
+    const std::array<std::unique_ptr<Actor>, ACTORS>& actors() const { return actors_; }
+    Actor* find(Actor::Type t) const;  // the first one, or null
+    Actor* psaph() const { return find(Actor::PSAPH); }
+
+    // ---- rooms ----
+    void enterRoom(int number);  // reads its files; its objects and colours become actors when it is another room
+    void toSecondFile();         // of this room, for good
+    void lookFrom(int views);    // changes the view if the one that is on is not among them (a bit for each)
+
+    // ---- the floor (collision.cpp) ----
+    int colourAt(Fix x, Fix z) const { return files.colour(x, z); }
+    Colour& floorAt(Fix x, Fix z) { return room().colours[(size_t)files.colour(x, z)]; }
+    Fix height(Fix x, Fix z) { return floorAt(x, z).height; }
+    bool lowCeiling(Fix x, Fix z, unsigned flags);  // that somebody with these flags does not fit under
+    bool wall(Fix x0, Fix z0, Fix x1, Fix z1, Fix y);  // on the way; also a step up of more than 25
+    bool sees(Fix x0, Fix z0, Fix x1, Fix z1);         // nothing on the way that stops sight and shots
+    bool blocked(const Actor* self, Fix fromX, Fix fromZ, Fix y, Fix x, Fix z, Fix radius, unsigned flags);
+    Going slide(const Actor* self, Fix fromX, Fix fromZ, Fix y, Fix x, Fix z, Fix radius, unsigned flags);
+    // Which side of somebody at x, z who looks along `yaw` faces the other place: one of the HIT_ flags.
+    static unsigned sideOf(Fix x, Fix z, Fix otherX, Fix otherZ, Angle yaw);
+    void clearShots();  // shots, spit, rockets, effects
+
+    // ---- input ----
+    bool key(Key k) const { return keys_[k] == Down; }
+    void eat(Key k) { if (keys_[k] == Down) keys_[k] = Eaten; }  // counts as up until it was let go
+
+    // ---- what is heard (sound.cpp) ----
+    struct Sound {
+        int id = 0;
+    };
+    // `n` as in the original's calls: under 13 the surface decides which one it is, from 0x88 on it is a line that is
+    // spoken, with its subtitle. `at`: what it comes from, or null for the middle.
+    void sound(int n, const Node* at = nullptr, int surface = 0, Sound* handle = nullptr, bool loop = false);
+    void stopSound(Sound& handle);
+    void sayOnce(int flag, int n);  // a line that is spoken only the first time
+    void sayGotcha();               // sometimes, when an enemy dies
+    enum Tune { FilmTune = 0, CommbunkTune = 1, CountdownTune = 2, ArmouryFilmTune = 3, ArmouryTune = 4 };
+    void playTune(int number);
+
+    // ---- films and fades (films.cpp) ----
+    using Then = std::function<void()>;
+    enum FilmFlag { NO_FADE_OUT = 1, KEEP_PALETTE = 2, ONE_HALF = 4, NO_SKIP = 8, STOP_SOUNDS = 0x10, DROP_LATE = 0x20 };
+    void playFilms(const std::string& tab, Then then, int how);  // GRAPHICS/LEVEL/*.TAB; everything stands still
+    void fadeIn(Then then = {}, bool sound = false);
+    void fadeOut(Then then, bool sound);
+
+    // ---- effects (effects.cpp) ----
+    Node* effect(Models kind, int animation);  // plays once; the caller puts it in its place
+
+    bool said(int flag) const { return player.said[flag / 32] >> (flag % 32) & 1; }
+    void setSaid(int flag, bool on) {
+        const unsigned bit = 1u << (flag % 32);
+        if (on) player.said[flag / 32] |= bit;
+        else player.said[flag / 32] &= ~bit;
+    }
+
+    int random() { return host.random(); }
+
+    // One picture. False when the level is over; see player.result.
+    bool picture();
+
+  private:
+    enum KeyState : uint8_t { Up, Down, Eaten };
+    std::array<KeyState, KEYS> keys_{};
+    std::array<std::unique_ptr<Actor>, ACTORS> actors_;
+    std::unique_ptr<Actor> gone_;  // the one that removed itself in its turn
+    Actor* place(std::unique_ptr<Actor> a, bool last);
+    int viewDrawn_ = -1;
+    std::vector<uint16_t> depth_;
+    void draw();
+};
+
+}  // namespace foot
