@@ -89,7 +89,7 @@ class World {
     Room& room(int n) { return *level.rooms[(size_t)n]; }
     bool secondFile() { return room().variant != 0; }
     int view = -1;
-    int clock = 0;  // pictures since the start of the level
+    int clock = 90;  // counts the pictures; the original starts here, and doors ask how long ago something was
     bool paused = false;  // a film or the menu is on: nobody but those moves
 
     // ---- actors ----
