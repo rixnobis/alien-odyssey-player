@@ -73,6 +73,7 @@ void Stage::put(const Canvas& c) {
 void Stage::clearScreen() { host.scr.px.fill(0); }
 
 void Stage::fadeTo(const Palette& to) {
+    if (host.scr.dac == to) return;
     Fader f;
     f.start(host.scr.dac, to);
     while (f.step(host.scr.dac)) host.show(TICK);
@@ -145,7 +146,6 @@ Stage::End Stage::playFilm(const std::string& name, Show how) {
             start += host.now() - asked;
         } else if (in.escape || (pressed(in) && !held)) {
             end = End::Skipped;
-            atOnce |= in.escape;
         }
         held = pressed(in);
         if (end != End::Finished && atOnce) {

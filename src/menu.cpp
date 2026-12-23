@@ -12,7 +12,10 @@ namespace {
 constexpr uint32_t EASY_WORDS = 0x8aa3c, HARD_WORDS = 0x8aa54, FX_VOLUME = 0x8a17c + 12 + 12, MUSIC_VOLUME = FX_VOLUME + 12;
 constexpr uint32_t EMPTY_WORDS = 0x8b744, UNDEFINED_WORDS = 0x8b75c;
 constexpr uint32_t CREDITS = 0x8a5a4, CREDITS_TIMES = 0x89d34;
-constexpr double STEP = 1000.0 / 35;  // two pictures of the original's screen
+constexpr uint32_t LETTERS = 0x8a350, SECRET_WORD = 0x8a348;
+constexpr size_t FIRST_LETTER = 0x10, LAST_LETTER = 0x32;  // Q to M on the keyboard
+constexpr double RETRACE = 1000.0 / 70, STEP = RETRACE * 2;  // one and two pictures of the original's screen
+constexpr int LOUDEST = 127;                                 // a volume is shown as percent of it
 
 }  // namespace
 
@@ -29,7 +32,8 @@ Menu::Menu(Host& host, Settings& settings, std::function<void()> save)
                {0x89e44, {0, 1, 2, 3, 4, 5, 6}},
                {0x8a0b4, {0, 1, 2}},
                {0x8a17c, {1, 2, 3}},
-               {0x8a104, {0, 1, 2, 3, 4, 5, 6, 7, 8}}}};
+               {0x8a104, {0, 1, 2, 3, 4, 5, 6, 7, 8}},
+               {0x8a06c, {0, 1, 2, 3, 4}}}};
 }
 
 void Menu::loadBackground(const std::string& name) {
@@ -111,8 +115,19 @@ void Menu::select(int row) {
 
 void Menu::open(int page, int row) {
     page_ = page;
-    pages_[(size_t)page].selected = row;
+    if (row >= 0) pages_[(size_t)page].selected = row;
     draw();
+}
+
+void Menu::readLetters(const std::bitset<128>& keys) {
+    const std::string word = program.text((uint32_t)program.at(SECRET_WORD));
+    for (size_t key = FIRST_LETTER; key <= LAST_LETTER; key++) {
+        const char letter = (char)program.byteAt(LETTERS + (uint32_t)(key - FIRST_LETTER));
+        if (keys[key] && !down_[key] && letter > 0) typed_ += letter;
+    }
+    down_ = keys;
+    if (typed_.size() > word.size()) typed_.erase(0, typed_.size() - word.size());
+    unlocked_ |= typed_ == word;
 }
 
 void Menu::say(uint32_t table) {
@@ -124,17 +139,18 @@ void Menu::say(uint32_t table) {
 
 void Menu::adjust(uint32_t title, int& value) {
     const int before = value;
+    int loud = (value * LOUDEST + 99) / 100;
     bool held = true;
     for (;;) {
         screen_.px = back_.px;
         drawText(screen_, font, words((uint32_t)program.at(title)), 160, 85, Align::Centre, 255, shade, Shade::SOLID);
         drawText(screen_, font, std::to_string(value), 160, 100, Align::Centre, 255, shade, Shade::SOLID);
         showScreen();
-        host.show(STEP);
+        host.show(RETRACE);
         Input in = host.input();
-        const int step = in.along ? -in.along : in.across;
-        value = std::clamp(value + step, 0, 100);
-        if (in.moved) value = std::clamp((in.x - 40) * 100 / 240, 0, 100);
+        loud = std::clamp(loud - in.along, 0, LOUDEST);
+        if (in.moved) loud = std::clamp((in.x - 40) * LOUDEST / 240, 0, LOUDEST);
+        value = loud * 100 / LOUDEST;
         if (in.escape) value = before;
         host.soundVolume = edit_.sound;
         host.musicVolume = edit_.music;
@@ -156,29 +172,42 @@ bool Menu::choose(Choice& result) {
                 open(Load);
             }
             if (row == 4) open(Leave, 1);
+            if (row == 2 && unlocked_) {
+                open(Levels);
+                break;
+            }
             result = Choice::NewGame;
             return row == 2;
         case Leave:
             result = Choice::Exit;
             if (row == 0) return true;
-            open(Main, 3);
+            open(Main);
             break;
         case Configuration:
-            if (row == 0) open(Languages, edit_.language);
+            if (row == 0) open(Languages);
             if (row == 2) open(Sounds);
-            if (row == 3) open(Subtitle, !edit_.subtitles);
+            if (row == 3) open(Subtitle);
             if (row == 4) open(Main);
             break;
         case Subtitle:
-            if (row < 2) edit_.subtitles = row == 0;
-            save_();
-            if (row < 2) open(Configuration, 2);
-            else open(Main);
+            if (row < 2) {
+                edit_.subtitles = row == 0;
+                save_();
+            }
+            open(row < 2 ? Configuration : Main);
             break;
         case Languages:
-            if (row < LANGUAGES) edit_.language = row;
-            save_();
+            if (row < LANGUAGES) {
+                edit_.language = row;
+                save_();
+            }
             open(Configuration);
+            break;
+        case Levels:
+            result = Choice::Level;
+            level = row;
+            if (row <= ARMOURY) return true;
+            open(Main);
             break;
         case Difficulty:
             if (row < 2) {
@@ -186,7 +215,7 @@ bool Menu::choose(Choice& result) {
                 save_();
                 say(row ? HARD_WORDS : EASY_WORDS);
             }
-            open(Main, row < 2 ? 2 : 1);
+            open(Main);
             break;
         case Load:
             // A row is chosen by what it says, so a game called like an empty row cannot be loaded.
@@ -195,7 +224,7 @@ bool Menu::choose(Choice& result) {
                 loadPath = savedGame(row);
                 return true;
             }
-            if (row == SAVED_GAMES) open(Main, 3);
+            if (row == SAVED_GAMES) open(Main);
             break;
         case Sounds:
             if (row < 3) {
@@ -203,7 +232,7 @@ bool Menu::choose(Choice& result) {
                 save_();
                 draw();
             } else {
-                open(Configuration, 1);
+                open(Configuration);
             }
             break;
     }
@@ -222,6 +251,7 @@ Menu::Choice Menu::run() {
     for (;;) {
         host.show(STEP);
         Input in = host.input();
+        readLetters(in.keys);
         const int rows = (int)pages_[(size_t)page_].rows.size(), now = pages_[(size_t)page_].selected;
         if (in.moved || in.along || in.fire || in.enter || in.escape) touched = host.now();
         if (in.along && !moving) select((now + in.along + rows) % rows);
@@ -229,9 +259,9 @@ Menu::Choice Menu::run() {
         const int under = in.y - top(pages_[(size_t)page_]);
         if (in.moved && under >= 0 && under < rows * 12) select(under / 12);
         if (in.escape) {
-            if (page_ == Main) open(Leave, 1);
-            else open(page_ == Languages || page_ == Subtitle || page_ == Sounds ? Configuration : Main);
+            open(entered_);
         } else if (in.enter || (in.fire && !held)) {
+            if (in.enter) entered_ = page_;
             if (choose(result)) break;
             host.input();
             held = true;
@@ -271,7 +301,8 @@ void Credits::drawPage(Canvas& c, int page, int picture) {
             x = (x + TAB) & -TAB;
         } else if (const Sprite* g = font.glyph(ch)) {
             c.draw(*g, x, y);
-            x += g->w + 1;
+            // One that is cut by the left edge only counts as wide as it is seen: the original's lines close up there.
+            x += (x < 0 && x + g->w > 0 ? x + g->w : g->w) + 1;
         } else if (ch == ' ') {
             x += font.space;
         }
@@ -283,8 +314,7 @@ void Credits::run() {
     fadeTo(black());
     clearScreen();
     host.show(500);
-    playFilms("INTRO/DATA/FULLCRED.SCR", {.colours = Colours::FadeIn,
-                                          .swapHalves = true,
+    playFilms("INTRO/DATA/FULLCRED.SCR", {.swapHalves = true,
                                           .ask = false,
                                           .over = [&](Canvas& c, const Film& f) {
                                               page += f.newPalette;

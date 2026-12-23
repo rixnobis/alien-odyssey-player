@@ -1,5 +1,6 @@
 // Alien Odyssey player. Without an action it opens a window with a launcher; see usage() for the rest.
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -259,14 +260,17 @@ class Player {
             if (c == Menu::Choice::Exit) return;
             show = c == Menu::Choice::Idle;
             if (c == Menu::Choice::NewGame) playStory();
-            if (c == Menu::Choice::Load) playStory(menu.loadPath);
+            if (c == Menu::Choice::Load) playStory(BUNKER, menu.loadPath);
+            if (c == Menu::Choice::Level) playStory(std::array{FOREST, MINE, BUNKER, ARMOURY}[(size_t)menu.level]);
         }
     }
 
-    // The story from its beginning, or from a saved game on. A part that is not won ends it, and the menu comes back.
-    void playStory(const std::string& saved = "") {
-        enum { FOREST, VILLAGE_1, BUNKER, VILLAGE_2, MINE, ARMOURY, THE_END };
-        for (int part = saved.empty() ? FOREST : BUNKER; part != THE_END; part++) {
+    enum Part { FOREST, VILLAGE_1, BUNKER, VILLAGE_2, MINE, ARMOURY, THE_END };
+
+    // The story from its beginning, or from some part or a saved game on. A part that is not won ends it, and the menu
+    // comes back.
+    void playStory(Part from = FOREST, const std::string& saved = "") {
+        for (int part = from; part != THE_END; part++) {
             Outcome o = Outcome::Won;
             if (part == FOREST) o = shoot<Forest>(true);
             else if (part == MINE) o = shoot<Mine>(true);

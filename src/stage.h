@@ -49,7 +49,7 @@ class Stage {
     Canvas picture;                      // what is put on the screen
     void put(const Canvas& c);           // in the middle of the screen
     void clearScreen();
-    void fadeTo(const Palette& to);      // takes eight ticks
+    void fadeTo(const Palette& to);      // takes eight ticks, or no time when nothing changes
     static Palette black() { return {}; }
 
     enum class End { Finished, Skipped, Left };
@@ -67,7 +67,7 @@ class Stage {
         std::function<void(Canvas&, const Film&)> over = {};  // draws something more
     };
     // Plays videos in a row, from a list such as FOREST/DATA/INTRO.SCR. A click or Enter skips the rest, and the picture
-    // fades while the video goes on. After Esc, or when the player leaves, it stands still on the screen.
+    // fades while the video goes on. When the player leaves it stands still on the screen.
     End playFilms(const std::string& list, Show how);
     End playFilm(const std::string& name, Show how);
 
