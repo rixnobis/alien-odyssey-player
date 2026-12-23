@@ -241,15 +241,18 @@ bool FootRobot::switches() {
     if (!t) return true;
     if (press_ > 2) press_ = 0;
     // The first one is up on a gallery; from there he can jump down to the others, which has to be quick.
-    if (press_ == 0 && ride()) return false;
-    const auto& s = t->spot[press_];
-    bool there = false;
-    if (units(w_->height(s.x, s.z) - me_->y) > 25) {
-        press_ = 0;
-        toLift();
+    if (press_ == 0 && ride()) {
+        lower_ = false;
         return false;
     }
-    walkNear(spot(s.x, s.z), units(s.radius) + 7, there);
+    if (lower_) return toLift(), false;
+    const auto& s = t->spot[press_];
+    bool there = false;
+    if (!walkNear(spot(s.x, s.z), units(s.radius) + 7, there)) {
+        lower_ = true;
+        press_ = 0;
+        noWayUntil_ = 0;
+    }
     if (apart(here(), spot(s.x, s.z)) < units(s.radius) + 9.5) {
         press(USE);
         press_++;
@@ -381,7 +384,7 @@ void FootRobot::follow() {
     for (size_t i = 0; i < way_.size() && apart(here(), way_[i]) < 30; i++) low |= floor_.low(way_[i]);
     if (low) press(CROUCH);
     if (o < 0x2800) press(FORWARD);
-    if (o < 0x1000 && apart(here(), s) > 90 && !low) press(RUN);
+    if (o < 0x1800 && apart(here(), s) > 40 && !low) press(RUN);
 }
 
 // ---- shooting ----

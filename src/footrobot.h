@@ -66,6 +66,7 @@ class FootRobot {
     bool shootBeam(int colour);
     bool use(const Goal& g);
     bool switches();
+    bool lower_ = false;  // has to go up with it
     int liftHere() const;
     void toLift();
     bool ride() const;
