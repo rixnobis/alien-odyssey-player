@@ -237,7 +237,7 @@ void World::draw() {
         drawFilm(c);
         return;
     }
-    // In the picture a room is entered, nobody has chosen a view yet; what lies over the room is drawn all the same.
+    // Right after a room was entered there is no view yet, only what is drawn over it.
     if (view >= 0) {
         const Room::View& v = room().views[view][room().variant ? 1 : 0];
         if (view != viewDrawn_) {

@@ -163,7 +163,7 @@ struct View {
     }
 };
 
-// The same with all bits kept until the division, for a mesh that is on the screen as a whole.
+// The same with all bits kept until the division, for a mesh that is on the screen as a whole and has only front sides.
 class Precise {
   public:
     // False when the numbers would be too large.
@@ -249,11 +249,6 @@ struct Target {
     bool has(int at) const { return at >= 0 && at < w * h; }
 };
 
-int fraction16(Fix a) { return (int)((uint32_t)a << 16); }
-
-// 1 / rows, not rounded.
-Fix perRow(int distance, int rows) { return (Fix)((uint32_t)distance * (uint32_t)(ONE / std::max(rows, 1))); }
-
 // One side of a triangle, down the rows. A place is a pixel of the whole picture.
 struct Side {
     int distance = 0, rows = 0, step = 0;
@@ -261,9 +256,8 @@ struct Side {
     uint32_t part = 0x80000000, partStep = 0;
 
     Side(int x0, int y0, int x1, int y1, int width) : distance(x1 - x0), rows(y1 - y0) {
-        slope = perRow(distance, rows);
-        if (rows == 0) slope = 0;
-        partStep = (uint32_t)fraction16(slope);
+        if (rows > 0) slope = (Fix)((uint32_t)distance * (uint32_t)(ONE / rows));  // 1 / rows is cut off first
+        partStep = (uint32_t)slope << 16;
         step = (slope >> 16) + width;
     }
     bool down(int& at) {  // true when it went one further than a whole step
@@ -487,6 +481,12 @@ void Painter::line(const Point& from, const Point& to) const {
 
 // ---- cutting off what is not on the screen ----
 
+// How far along a cut is, from a point that is `inside` (0 or less) to one that is `outside`. The bits after the point
+// that the number inside does not have are 1 for the original when it is negative.
+Fix cutAt(Fix inside, Fix outside) {
+    return (Fix)(((int64_t)inside * ONE | (inside < 0 ? 0xffff : 0)) / subtract(inside, outside));
+}
+
 Fix mixed(Fix from, Fix to, Fix part) { return add(from, mul(part, subtract(to, from))); }
 
 std::array<Fix, VALUES> mixed(const std::array<Fix, VALUES>& from, const std::array<Fix, VALUES>& to, Fix part) {
@@ -532,8 +532,8 @@ struct Polygon {
         for (size_t i = 0; i < old.count; i++) {
             const std::array<Fix, VALUES>& p = old.points[i];
             const Fix now = beyond(p, side);
-            if (now <= 0 && before > 0) push(mixed(p, *last, divide(now, subtract(now, before))), side);
-            if (now > 0 && before <= 0) push(mixed(*last, p, divide(before, subtract(before, now))), side);
+            if (now <= 0 && before > 0) push(mixed(p, *last, cutAt(now, before)), side);
+            if (now > 0 && before <= 0) push(mixed(*last, p, cutAt(before, now)), side);
             if (now <= 0 && count < points.size()) points[count++] = p;
             last = &p;
             before = now;
@@ -551,8 +551,8 @@ struct Polygon {
 bool cutLine(Point& a, Point& b, Outside side) {
     const Fix first = beyond(a.at, side), second = beyond(b.at, side);
     if (first > 0 && second > 0) return false;
-    if (first > 0) a.at = mixed(b.at, a.at, divide(second, subtract(second, first)));
-    if (second > 0) b.at = mixed(a.at, b.at, divide(first, subtract(first, second)));
+    if (first > 0) a.at = mixed(b.at, a.at, cutAt(second, first));
+    if (second > 0) b.at = mixed(a.at, b.at, cutAt(first, second));
     return true;
 }
 
@@ -655,11 +655,10 @@ void Scene::drawMesh(const Mesh& m, const Material& byDefault, int style, const 
 }
 
 void Scene::place(const Mesh::Vertex& v, const Matrix4& toScreen, bool whole, Point& p) const {
-    if (whole) return precise_.project(v.p, view_, p);
     const auto& m = toScreen.m;
     for (int i = 0; i < 4; i++)
         p.at[(size_t)i] = add(sum(mul(v.p.x, m[0][i]), mul(v.p.y, m[1][i]), mul(v.p.z, m[2][i])), m[3][i]);
-    p.outside = outsideOf(p.at);
+    if (!whole) p.outside = outsideOf(p.at);
     if (!p.outside) view_.project(p);
 }
 
@@ -703,7 +702,10 @@ void Scene::drawGroup(const Mesh& m, const Mesh::Group& g, const Material& byDef
     }
     for (size_t v = g.firstVertex; v < g.firstVertex + g.vertices; v++) {
         if (!used_[v]) continue;
-        place(m.vertices[v], toScreen, whole, points_[v]);
+        if (whole && !material.twoSided)
+            precise_.project(m.vertices[v].p, view_, points_[v]);
+        else
+            place(m.vertices[v], toScreen, whole, points_[v]);
         paint(m.vertices[v], material, !points_[v].front, points_[v]);
     }
     for (size_t i = 0; i < g.faces; i++)

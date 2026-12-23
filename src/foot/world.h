@@ -94,7 +94,6 @@ class World {
     int view = -1;
     int clock = 90;  // counts the pictures; the original starts here, and doors ask how long ago something was
     bool paused = false;  // a film or the menu is on: nobody but those moves
-    bool filmRuns = false;  // pictures of a film are coming; not while it fades out at its end
 
     // ---- actors ----
     static constexpr int ACTORS = 100;

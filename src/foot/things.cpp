@@ -28,9 +28,7 @@ void putPlayer(World& w, Fix x, Fix z, int angle) {
 }
 
 void soundAt(World& w, Fix x, Fix y, Fix z, int number, int surface = 0, World::Sound* handle = nullptr) {
-    Node place;
-    place.matrix.setPlace({x, y, z});
-    w.sound(number, &place, surface, handle);
+    w.soundAt(number, {x, y, z}, surface, handle);
 }
 
 void effectAt(World& w, Models kind, const Vector& place) {
@@ -115,7 +113,8 @@ void Blower::run() {
     if (p.x - p.radius < fix(32)) world.sayOnce(3, 0x8a);
     if (p.x - p.radius < fan_.x) {
         World& w = world;
-        world.playFilms(fan_.death, [&w] { playerDead(w); }, World::KEEP_PALETTE);
+        const bool mild = w.mildFilms && w.level.name == Level::Commbunk && room == 4;
+        world.playFilms(mild ? "error.tab" : fan_.death, [&w] { playerDead(w); }, World::KEEP_PALETTE);
         gone();
     }
 }
@@ -207,7 +206,7 @@ void Destructible::run() {
     unlock(box_.room1, box_.colour1);
     unlock(box_.room2, box_.colour2);
     // The others move again as soon as the last picture of the film was shown, even while it fades.
-    if (!world.filmRuns) {
+    if (!world.films.on) {
         box_.state = Gone;
         world.paused = false;
     }
@@ -405,19 +404,19 @@ Loose::Loose(World& w, Object& o) : Actor(w, PICKUP, 0), object_(o), item_(o.as<
             body_ = w.models.take(Models::Cartridges);
             break;
         case STAFF_HAND:
-            body_ = hand("staff_hand");
+            body_ = hand("staff-hand");
             break;
         case SOLDIER_HAND: case ESCORT_HAND:
-            body_ = hand("sold_hand");
+            body_ = hand("sold-hand");
             break;
         case CENTURIAN_HAND:
-            body_ = hand("cent_hand");
+            body_ = hand("cent-hand");
             break;
         case LEADER_HAND:
-            body_ = hand("bsel_hand");
+            body_ = hand("bsel-hand");
             break;
         case MASTER_HAND:
-            body_ = hand("dakm_hand");
+            body_ = hand("dakm-hand");
             break;
         default:
             body_ = w.models.take(Models::AudioKey);
@@ -613,10 +612,7 @@ class Valve : public Thing {
     void explode();
     void burn() {
         world.sound(0x68, nullptr, 0, &sound_, true);
-        world.startBackground();
-        if (world.view < 0) return;
-        const Room::View& v = world.room().views[world.view][world.room().variant ? 1 : 0];
-        world.setBackground(v.volume, v.pan);
+        world.changeReactorSound();
     }
     // After a film.
     static void burnOn(World& w, World::Then then) {
@@ -955,8 +951,12 @@ void Globe::taken(Psaph& p) {
     world.addFrom<Healing>(place, purple_ ? fix(50) : fix(10), purple_ ? 0x1aaaa : 0x5555);
     Node* light = world.effect(purple_ ? Models::PurpleHeal : Models::GoldHeal, 0);
     if (light) {
-        light->parent = &p.body->root;
-        light->matrix.setPlace({0, fix(37.5), 0});
+        light->matrix.setPlace({0, fix(37.5), 0});  // seen from his feet
+        for (Instance* i : world.models.shown())
+            if (&i->root == light) {
+                world.models.showOn(*i, *p.body);
+                break;
+            }
     }
     world.sound(0x66, light);
     if (world.random() % 5 == 0) world.sound(0x8f);

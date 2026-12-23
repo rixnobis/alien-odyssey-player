@@ -225,23 +225,27 @@ class Player {
         s.playFilm(name, {.ask = false});
     }
 
-    // A part on foot by its name, or a level or a saved game in a file.
-    void walk(const std::string& what) {
+    OnFoot foot() {
         OnFoot part(host, settings);
         part.saveFolder = saveFolder();
         part.keepSettings = [this](bool subtitles) {
             settings.subtitles = subtitles;
             save();
         };
-        Bytes text;
+        return part;
+    }
+
+    static Bytes read(const std::string& file) {
+        std::ifstream in(file, std::ios::binary);
+        if (!in) throw std::runtime_error("cannot read " + file);
+        return Bytes(std::istreambuf_iterator<char>(in), {});
+    }
+
+    // A part on foot by its name, or a level or a saved game in a file.
+    void walk(const std::string& what) {
+        OnFoot part = foot();
         const bool named = what == "commbunk" || what == "armoury";
-        if (named) {
-            text = part.needFile(OnFoot::levelScript(what == "armoury", settings.hard));
-        } else {
-            std::ifstream in(what, std::ios::binary);
-            if (!in) throw std::runtime_error("cannot read " + what);
-            text.assign(std::istreambuf_iterator<char>(in), {});
-        }
+        const Bytes text = named ? part.needFile(OnFoot::levelScript(what == "armoury", settings.hard)) : read(what);
         static constexpr const char* NAMES[] = {"won", "lost", "left"};
         std::printf("%s\n", NAMES[(int)part.run(text)]);
     }
@@ -256,11 +260,22 @@ class Player {
         }
     }
 
-    void playStory() {
-        if (shoot<Forest>(true) != Outcome::Won) return;
-        for (int village : {1, 2})
-            if (Village(host, settings, village).run() == Outcome::Left) return;
-        shoot<Mine>(true);
+    // The story from its beginning, or from a saved game on. A part that is not won ends it, and the menu comes back.
+    void playStory(const std::string& saved = "") {
+        enum { FOREST, VILLAGE_1, BUNKER, VILLAGE_2, MINE, ARMOURY, THE_END };
+        for (int part = saved.empty() ? FOREST : BUNKER; part != THE_END; part++) {
+            Outcome o = Outcome::Won;
+            if (part == FOREST) o = shoot<Forest>(true);
+            else if (part == MINE) o = shoot<Mine>(true);
+            else if (part == VILLAGE_1 || part == VILLAGE_2) o = Village(host, settings, part == VILLAGE_1 ? 1 : 2).run();
+            else {
+                OnFoot f = foot();
+                const bool load = part == BUNKER && !saved.empty();
+                o = f.run(load ? read(saved) : f.needFile(OnFoot::levelScript(part == ARMOURY, settings.hard)));
+                part = f.armoury ? ARMOURY : BUNKER;
+            }
+            if (o != Outcome::Won) return;
+        }
     }
 
     // The launcher: draws until something is picked, runs it, and comes back.

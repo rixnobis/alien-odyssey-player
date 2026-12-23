@@ -12,5 +12,6 @@ class OnFoot : public Stage {
     // `script`: a level, or a saved game. Lost, or left from the menu, or won. Throws std::runtime_error when the text is
     // wrong or a file is missing.
     Outcome run(const Bytes& script);
+    bool armoury = false;  // after run(): which of the two it was in the end, because a saved game can be of the other one
     static std::string levelScript(bool armoury, bool hard);  // its name on the disc
 };
