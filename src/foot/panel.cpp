@@ -24,7 +24,9 @@ enum Row { SaveRow, LoadRow, SubtitlesRow, MusicRow, EffectsRow, LeaveRow, Retur
 
 constexpr int ESCAPE = 1, UP = 72, DOWN = 80, ENTER = 28, RUB_OUT = 14, LETTER_Q = 16;
 constexpr int FULL = 127, LONGEST = 19;
-constexpr int SLOT_TOP = 52, LINE = 15;  // places on the screen
+constexpr int LINE = 15;
+constexpr uint32_t SLOT_PLACES = 0xc6362 + 0x15, SLOT_SIZE = 25;  // where the slots are, among what the program keeps of them
+constexpr size_t LONGEST_READ = 24;
 
 // What the keys type, by their numbers on a PC keyboard.
 constexpr const char* TYPES = "\0\0" "1234567890" "\0\0\0\0" "QWERTYUIOP" "\0\0\0\0" "ASDFGHJKL" "\0\0\0\0\0" "ZXCVBNM"
@@ -93,21 +95,7 @@ void Panel::draw(Canvas& c) {
 
 void Panel::openMenu() {
     open_ = true;
-    page_ = Main;
-    leaveRow_ = 1;
-    move_ = 0;
-    const uint8_t* colours = world_.models.palette();
-    bright_ = nearestOf128(colours, 0xe0, 0xe0, 0xe0);
-    dark_ = nearestOf128(colours, 0x80, 0x80, 0x80);
-    auto from100 = [](int v) { return (v * FULL + 99) / 100; };
-    music_ = from100(world_.host.musicVolume);
-    effects_ = from100(world_.host.soundVolume);
-    world_.holdSounds(true);
-}
-
-void Panel::leaveMenu() {
-    open_ = false;
-    world_.paused = false;
+    opened_ = false;
 }
 
 void Panel::line(Canvas& c, uint32_t words, int y, bool bright) {
@@ -116,117 +104,146 @@ void Panel::line(Canvas& c, uint32_t words, int y, bool bright) {
                   bright ? bright_ : dark_);
 }
 
-// False as long as the key or the button that did the last thing is still down.
-bool Panel::letGo() {
-    if (heldKey_ && !world_.typed(heldKey_)) {
-        world_.forgetKeys();
-        heldKey_ = 0;
-        chosen_ = false;
-    }
-    if (heldButton_) heldButton_ = chosen_ = world_.input().fire;
-    return !heldKey_ && !heldButton_;
+// The pointer has moved a row up or down when it has gone far enough from the middle; then it is put back there.
+void Panel::pickRow(int& row, int last, bool around) {
+    int& y = world_.pointerY;
+    if (y < 92) row = row > 0 ? row - 1 : around ? last : 0;
+    if (y > 108) row = row < last ? row + 1 : around ? 0 : last;
+    if (y < 92 || y > 108) y = 100;
 }
 
-void Panel::lookAtInput(bool repeats) {
-    heldButton_ = chosen_ = world_.input().fire;
-    for (int key : {UP, DOWN})
-        if (world_.typed(key)) {
-            move_ = key == UP ? -1 : 1;
-            if (!repeats) heldKey_ = key;
-        }
+// While the key or the button that did the last thing is down, nothing else happens.
+bool Panel::waits() {
+    if (!heldKey_ && !heldButton_) return false;
+    if (!world_.typed(heldKey_)) {
+        world_.forgetKeys();
+        chosen_ = false;
+        heldKey_ = 0;
+    }
+    if (heldButton_) heldButton_ = chosen_ = world_.readPointer();
+    return heldKey_ || heldButton_;
+}
+
+// Whether something was chosen. `repeats`: the arrows act for as long as they are down.
+bool Panel::lookAtInput(bool repeats) {
+    if (waits()) return false;
+    heldButton_ = chosen_ = world_.readPointer();
+    if (world_.typed(UP)) {
+        world_.pointerY = 90;
+        if (!repeats) heldKey_ = UP;
+    }
+    if (world_.typed(DOWN)) {
+        world_.pointerY = 110;
+        if (!repeats) heldKey_ = DOWN;
+    }
     if (world_.typed(ENTER)) {
         chosen_ = true;
         heldKey_ = ENTER;
     }
-}
-
-void Panel::pickRow(int& row, int rows, bool around) {
-    row += move_;
-    move_ = 0;
-    if (row < 0) row = around ? rows - 1 : 0;
-    if (row >= rows) row = around ? 0 : rows - 1;
-}
-
-void Panel::hover(int& row, int rows, int top, int high) {
-    const Input& in = world_.input();
-    if (in.moved && in.y >= top && in.y < top + rows * high) row = (in.y - top) / high;
+    return chosen_;
 }
 
 void Panel::menu(Canvas& c) {
     if (!open_) return;
+    if (!opened_) {
+        opened_ = true;
+        const uint8_t* colours = world_.models.palette();
+        bright_ = nearestOf128(colours, 0xe0, 0xe0, 0xe0);
+        dark_ = nearestOf128(colours, 0x80, 0x80, 0x80);
+        world_.readPointer();
+        world_.pointerY = 100;
+        page_ = Main;
+        leaveRow_ = 1;
+        auto from100 = [](int v) { return (v * FULL + 99) / 100; };
+        music_ = from100(world_.host.musicVolume);
+        effects_ = from100(world_.host.soundVolume);
+        world_.holdSounds(true);
+    }
     if (slots_ != NoSlots) return slotsMenu(c);
     c.draw(sprites.at(MENU), 6, 2);
     Host& host = world_.host;
-    if (page_ == Music) volumeMenu(c, MUSIC, music_, host.musicVolume);
-    else if (page_ == Effects) volumeMenu(c, EFFECTS, effects_, host.soundVolume);
-    else listMenu(c);
-    if (!letGo()) return;
-    lookAtInput(page_ == Music || page_ == Effects);
-    if (chosen_) choose();
+    switch (page_) {
+        case Main:
+            mainMenu(c);
+            break;
+        case Subtitles:
+            listMenu(c, SUBTITLES, SUBTITLE_ROWS, 72, subtitlesRow_);
+            break;
+        case Music:
+            volumeMenu(c, MUSIC, music_, host.musicVolume);
+            break;
+        case Effects:
+            volumeMenu(c, EFFECTS, effects_, host.soundVolume);
+            break;
+        case Leave:
+            listMenu(c, LEAVE, LEAVE_ROWS, 72, leaveRow_);
+            break;
+    }
 }
 
-void Panel::listMenu(Canvas& c) {
-    struct List {
-        uint32_t title, rows;
-        int count, top;
-        int& row;
-    };
-    const List list = page_ == Main        ? List{OPTIONS, MAIN_ROWS, ROWS, 62, row_}
-                      : page_ == Subtitles ? List{SUBTITLES, SUBTITLE_ROWS, 2, 92, subtitlesRow_}
-                                           : List{LEAVE, LEAVE_ROWS, 2, 92, leaveRow_};
-    pickRow(list.row, list.count, page_ == Main);
-    hover(list.row, list.count, list.top, LINE);
-    if (page_ == Main && world_.typed(LETTER_Q)) list.row = LeaveRow;
-    title(c, list.title, list.top - 20);
-    for (int i = 0; i < list.count; i++)
-        line(c, (uint32_t)world_.program.at(list.rows, i), list.top + i * LINE, i == list.row);
+void Panel::mainMenu(Canvas& c) {
+    pickRow(row_, ROWS - 1, true);
+    if (world_.typed(LETTER_Q)) row_ = LeaveRow;
+    line(c, OPTIONS, 42, true);
+    for (int i = 0; i < ROWS; i++) line(c, (uint32_t)world_.program.at(MAIN_ROWS, i), 62 + i * LINE, i == row_);
+    if (lookAtInput(false)) choose();
 }
 
-void Panel::volumeMenu(Canvas& c, uint32_t words, int& volume, int& per100) {
-    const Input& in = world_.input();
-    if (move_) volume -= move_ * 4;
-    else if (in.moved) volume = (in.x - 40) * FULL / 240;
-    move_ = 0;
-    volume = std::clamp(volume, 0, FULL);
-    if (const int now = volume * 100 / FULL; now != per100) {
-        per100 = now;
+void Panel::listMenu(Canvas& c, uint32_t title, uint32_t rows, int top, int& row) {
+    pickRow(row, 1, false);
+    line(c, title, top, true);
+    for (int i = 0; i < 2; i++) line(c, (uint32_t)world_.program.at(rows, i), top + 20 + i * LINE, i == row);
+    if (lookAtInput(false)) choose();
+}
+
+// Up is louder.
+void Panel::volumeMenu(Canvas& c, uint32_t title, int& volume, int& percent) {
+    int& y = world_.pointerY;
+    if (y < 92) volume = std::min(volume + 4, FULL);
+    if (y > 108) volume = std::max(volume - 4, 0);
+    if (y < 92 || y > 108) {
+        y = 100;
+        percent = volume * 100 / FULL;
         world_.host.applyVolumes();
     }
-    title(c, words, 82);
-    writer_.write(c, std::to_string(per100), 160, 102, Put::Centre, bright_);
-}
-
-void Panel::keep(bool subtitles) {
-    if (world_.keepSettings) world_.keepSettings(subtitles);
-    page_ = Main;
+    line(c, title, 82, true);
+    writer_.write(c, std::to_string(volume * 100 / FULL), 160, 102, Put::Centre, bright_);
+    if (lookAtInput(true)) choose();
 }
 
 void Panel::choose() {
+    Settings& settings = const_cast<Settings&>(world_.stage.settings);
+    auto keep = [&] {
+        if (world_.keepSettings) world_.keepSettings(settings.subtitles);
+        page_ = Main;
+    };
     switch (page_) {
         case Main:
-            if (row_ == SaveRow) openSlots(Save);
-            if (row_ == LoadRow) openSlots(Load);
+            if (row_ == SaveRow) slots_ = Save;
+            if (row_ == LoadRow) slots_ = Load;
             if (row_ == SubtitlesRow) page_ = Subtitles;
             if (row_ == MusicRow) page_ = Music;
             if (row_ == EffectsRow) page_ = Effects;
             if (row_ == LeaveRow) page_ = Leave;
             if (row_ == ReturnRow) {
                 world_.holdSounds(false);
-                leaveMenu();
+                open_ = false;
+                world_.paused = false;
             }
             break;
         case Subtitles:
-            keep(subtitlesRow_ == 0);
+            settings.subtitles = subtitlesRow_ == 0;
+            keep();
             break;
         case Music:
         case Effects:
-            keep(world_.stage.settings.subtitles);
+            keep();
             break;
         case Leave:
             page_ = Main;
             if (leaveRow_ == 0) {
-                world_.left = true;
                 world_.player.result = 2;
+                world_.left = true;
                 open_ = false;
             }
             break;
@@ -255,7 +272,7 @@ std::string Panel::nameIn(const Bytes& text) {
         } else if (word == "IDENTIFIER") {
             while (i < text.size() && text[i] != '"') i++;
             std::string name;
-            for (i++; i < text.size() && text[i] != '"'; i++) {
+            for (i++; i < text.size() && text[i] != '"' && name.size() < LONGEST_READ; i++) {
                 if (text[i] == '\\' && i + 1 < text.size()) i++;
                 name += (char)text[i];
             }
@@ -267,42 +284,47 @@ std::string Panel::nameIn(const Bytes& text) {
     return {};
 }
 
-void Panel::openSlots(Slots what) {
-    slots_ = what;
-    step_ = Choosing;
-    heldKey_ = ENTER;
-    heldButton_ = true;
+// A slot keeps the name it had when its file has none.
+void Panel::readSlots() {
     for (int i = 0; i < SAVED_GAMES; i++) {
-        const std::string file = path(i);
-        std::error_code none;
         Slot& s = saved_[(size_t)i];
-        s.used = !world_.saveFolder.empty() && std::filesystem::is_regular_file(file, none);
-        s.name = s.used ? nameIn(readFile(file)).substr(0, LONGEST) : "";
+        std::error_code none;
+        s.used = !world_.saveFolder.empty() && std::filesystem::is_regular_file(path(i), none);
+        if (!s.used) s.name.clear();
+        else if (const std::string name = nameIn(readFile(path(i))); !name.empty() || s.name.empty()) s.name = name;
     }
 }
 
-void Panel::closeSlots() {
-    slots_ = NoSlots;
-    step_ = Choosing;
-    heldButton_ = true;
+void Panel::slotsMenu(Canvas& c) {
+    if (!slotsOpened_) {
+        slotsOpened_ = true;
+        readSlots();
+        step_ = Choosing;
+        heldKey_ = ENTER;
+        heldButton_ = true;
+    }
+    drawSlots(c);
+    if (waits()) return;
+    slotInput();
 }
 
 void Panel::drawSlots(Canvas& c) {
     c.draw(sprites.at(MENU), 6, 2);
+    const Program& p = world_.program;
     if (step_ == Asking) {
-        title(c, slots_ == Save ? OVERWRITE : LOAD, 62);
+        line(c, slots_ == Save ? OVERWRITE : LOAD, 62, true);
         writer_.write(c, saved_[(size_t)slot_].name, 160, 81, Put::Centre, bright_);
         line(c, YES, 102, askRow_ == 0);
         line(c, NO, 117, askRow_ != 0);
         return;
     }
-    title(c, SAVED, 29);
+    line(c, SAVED, 29, true);
     for (int i = 0; i < SAVED_GAMES; i++) {
         const Slot& s = saved_[(size_t)i];
-        const int y = SLOT_TOP + i * LINE;
+        const int y = p.shortAt(SLOT_PLACES + (uint32_t)i * SLOT_SIZE) + 3;
         if (i == slot_ && step_ == Typing) {
             writer_.write(c, typed_ + (cursor_ & 8 ? "_" : " "), 160, y, Put::Centre, bright_);
-            cursor_--;
+            cursor_ = (int16_t)(cursor_ - 1);
         } else if (s.name.empty()) {
             line(c, s.used ? UNDEFINED : EMPTY, y, i == slot_);
         } else {
@@ -311,26 +333,34 @@ void Panel::drawSlots(Canvas& c) {
     }
 }
 
-void Panel::slotsMenu(Canvas& c) {
-    drawSlots(c);
-    if (!letGo()) return;
-    if (world_.typedOnce(ESCAPE)) {
+void Panel::slotInput() {
+    if (world_.typed(ESCAPE)) {
+        world_.forgetKeys();
         if (step_ == Typing) {
             step_ = Choosing;
         } else {
-            closeSlots();
+            slots_ = NoSlots;
+            slotsOpened_ = false;
             heldKey_ = ESCAPE;
+            heldButton_ = true;
         }
     }
-    lookAtInput(false);
-    if (step_ == Choosing) {
-        pickRow(slot_, SAVED_GAMES, true);
-        hover(slot_, SAVED_GAMES, SLOT_TOP, LINE);
-    } else if (step_ == Asking) {
-        pickRow(askRow_, 2, false);
-        hover(askRow_, 2, 102, LINE);
+    chosen_ = world_.readPointer();
+    if (world_.typed(UP)) {
+        world_.pointerY = 90;
+        heldKey_ = UP;
     }
-    move_ = 0;
+    if (world_.typed(DOWN)) {
+        world_.pointerY = 110;
+        heldKey_ = DOWN;
+    }
+    if (world_.typed(ENTER)) {
+        chosen_ = true;
+        heldKey_ = ENTER;
+    }
+    if (step_ == Choosing) pickRow(slot_, SAVED_GAMES - 1, true);
+    else if (step_ == Asking) pickRow(askRow_, 1, false);
+    else world_.pointerY = 100;
     if (step_ == Typing) return type();
     if (!chosen_) return;
     heldButton_ = true;
@@ -340,9 +370,13 @@ void Panel::slotsMenu(Canvas& c) {
 void Panel::chooseSlot() {
     const std::string& name = saved_[(size_t)slot_].name;
     if (step_ == Choosing) {
-        if (name.empty() && slots_ != Save) return;
-        step_ = name.empty() ? Typing : Asking;
-        typed_ = name;
+        if (name.empty() && slots_ == Save) {
+            step_ = Typing;
+            typed_.clear();
+        } else if (!name.empty()) {
+            step_ = Asking;
+            typed_ = name;
+        }
     } else if (askRow_ != 0) {
         step_ = Choosing;
     } else if (slots_ == Save) {
@@ -351,6 +385,7 @@ void Panel::chooseSlot() {
         world_.loadThis = path(slot_);
         world_.player.result = 2;
         slots_ = NoSlots;
+        slotsOpened_ = false;
         open_ = false;
     }
 }
@@ -362,12 +397,18 @@ void Panel::type() {
         Level& level = world_.level;
         level.identifier = typed_;
         std::ofstream(path(slot_), std::ios::binary) << level.write();
-        closeSlots();
+        slots_ = NoSlots;
+        slotsOpened_ = false;
+        step_ = Choosing;
+        heldKey_ = ENTER;
+        heldButton_ = true;
     }
-    if (world_.typed(RUB_OUT) && !typed_.empty()) typed_.pop_back();
+    if (world_.typed(RUB_OUT) && !typed_.empty()) {
+        typed_.pop_back();
+        heldKey_ = RUB_OUT;
+    }
     heldKey_ = world_.lastTyped();
-    if (!heldKey_) return;
-    if (typed_.size() < LONGEST && heldKey_ < TYPING_KEYS && TYPES[heldKey_]) typed_ += TYPES[heldKey_];
+    if (heldKey_ && typed_.size() < LONGEST && heldKey_ < TYPING_KEYS && TYPES[heldKey_]) typed_ += TYPES[heldKey_];
     world_.forgetKeys();
 }
 

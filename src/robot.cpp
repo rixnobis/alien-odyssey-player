@@ -69,8 +69,16 @@ void AutoRobot::frame(Host& host, Input& input) {
     }
     if (!keys.empty()) {
         input = {};
-        if ((size_t)frames <= keys.size()) input.keys = keys[(size_t)frames - 1];
-        else throw Quit{};
+        if ((size_t)frames > keys.size()) throw Quit{};
+        input.keys = keys[(size_t)frames - 1];
+        const Mouse& m = mice[(size_t)frames - 1];
+        if (m.x >= 0) {
+            input.moved = true;
+            input.x = m.x;
+            input.y = m.y;
+        }
+        if (m.button >= 0) button_ = m.button != 0;
+        input.fire = button_;
     }
     if (log.is_open())
         log << (input.moved ? input.x : -1) << ' ' << (input.moved ? input.y : -1) << ' ' << input.fire << ' '
@@ -87,10 +95,15 @@ bool AutoRobot::loadKeys(const std::string& file) {
             line = line.substr(star + 1);
         }
         std::bitset<128> held;
+        Mouse mouse;
         std::istringstream words(line);
-        for (int n; words >> n;)
-            if (n > 0 && n < 128) held.set((size_t)n);
+        for (std::string w; words >> w;) {
+            const int n = std::atoi(w.c_str());
+            if (w[0] == 'm') std::sscanf(w.c_str() + 1, "%d,%d,%d", &mouse.x, &mouse.y, &mouse.button);
+            else if (n > 0 && n < 128) held.set((size_t)n);
+        }
         keys.insert(keys.end(), (size_t)std::max(times, 0), held);
+        mice.insert(mice.end(), (size_t)std::max(times, 0), mouse);
     }
     return !keys.empty();
 }

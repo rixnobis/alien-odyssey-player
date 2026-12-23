@@ -43,11 +43,18 @@ class AutoRobot : public Robot {
     int limit = 0;         // stop after so many pictures; 0: never
     int frames = 0;
     std::vector<std::bitset<128>> keys;  // for the parts on foot: what is held in each picture
-    bool loadKeys(const std::string& file);  // a line for each: PC key numbers, or "40 * 72 42" for forty of them
+    struct Mouse {
+        int x = -1, y = -1, button = -1;  // -1: as it was
+    };
+    std::vector<Mouse> mice;  // the same for the mouse
+    // A line for each: PC key numbers, or "40 * 72 42" for forty of them; "mX,Y,B" moves the mouse to X, Y with its
+    // button B (1 down, 0 up).
+    bool loadKeys(const std::string& file);
     std::ofstream log;     // for each picture: x, y (-1: the pointer did not move), fire, shield, bank left and right, the random number
 
   private:
     std::minstd_rand dice_{1};
+    bool button_ = false;
     Ride** ride_;
     Recorder* recorder_;
     void forest(const Forest& f, Input& input);
