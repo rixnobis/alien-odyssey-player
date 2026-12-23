@@ -29,9 +29,13 @@ World::World(Stage& s)
       panel(std::make_unique<Panel>(*this)) {
     models.load(s.data);
     depth_.resize((size_t)Screen::W * Screen::H);
+    openSounds();
 }
 
-World::~World() { removeAll(); }
+World::~World() {
+    removeAll();
+    closeSounds();
+}
 
 // ---- actors ----
 
@@ -80,6 +84,7 @@ void World::begin() {
     add<Psaph>();
     makeCheats(*this);
     makeClock(*this);
+    playLevelTune();
 }
 
 void World::enterRoom(int number) {
