@@ -8,23 +8,25 @@ No game files are included, and none will be. You need the CD.
 
 ## What works
 
-The game has seven parts. So far:
+The whole game, from the logos to the end:
 
 | Part | |
 | --- | --- |
 | Logos and opening film | yes, but for the title of the 3D library |
 | Forest: the chase on hover bikes | yes |
 | First village | yes |
-| Comms bunker, on foot | not yet |
+| Comms bunker, on foot | yes |
 | Second village | yes |
 | Mine: the ride through the tunnels | yes |
-| Armoury, on foot | not yet |
+| Armoury, on foot | yes |
 | Menu and credits | yes, without the pages for joysticks and keys |
-| Saved games | not yet; the original has them only in the parts on foot |
+| Saved games | yes, in the parts on foot, as in the original; the files work in both directions |
 
 The forest and the mine were compared with the original programs, given the same input and the same random numbers, over
 whole rides on both difficulties. The forest is the same in every picture and every sound. So is the mine, except that
 the original's sight leaves a few points standing at the lower edge of the window, which are cleared here.
+
+The parts on foot were compared room by room: @@SWEEP@@
 
 Text and subtitles come in the six languages of the disc: English, Dutch, German, French, Spanish and Italian.
 
@@ -61,6 +63,29 @@ mines, but not walls.
 The *Sound* menu picks what the music plays on: the FM chip of a Sound Blaster with the game's own instruments, or any
 SoundFont (`.sf2`) you have. The *System* menu has the original's 4:3 picture or square pixels, the game in a window of
 its own, and a debug window.
+
+On foot the keys are the original's:
+
+| Key | Action |
+| --- | --- |
+| Up, Down | walk forwards and backwards |
+| Left, Right | turn |
+| left Shift | run, with the arrows |
+| Alt | step aside instead of turning; with Shift as well, roll |
+| Z | crouch; also to pick something up |
+| X | jump |
+| 1 | draw the gun, or put it away |
+| Ctrl | fire |
+| Space | act: terminals, lifts, switches |
+| A | audio key, once you have it |
+| Esc | menu, with the saved games |
+
+At a terminal the mouse or the arrows move the pointer, and the left button or Space presses. On the truck you shoot with
+the left button or Ctrl. Some doors hum a tune: play it on the audio key, with the arrows and Space.
+
+Saved games are in the folder `savegame` beside the player's settings (`~/.local/share/rixnobis/alien-odyssey-player` on Linux,
+`%APPDATA%\rixnobis\alien-odyssey-player` on Windows), as `GAME00.SCT` to `GAME07.SCT`, and can be copied from and to the
+original's folder.
 
 ## Building
 

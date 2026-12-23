@@ -134,8 +134,11 @@ bool Panel::lookAtInput(bool repeats) {
             page_ = Main;
             return false;
         }
+        const int row = row_;
         row_ = ReturnRow;
-        return true;
+        choose();
+        row_ = row;
+        return false;
     }
     if (world_.typed(UP)) {
         world_.pointerY = 90;
@@ -322,8 +325,8 @@ void Panel::slotsMenu(Canvas& c) {
         heldButton_ = true;
     }
     drawSlots(c);
-    if (waits()) return;
-    slotInput();
+    if (!waits()) slotInput();
+    world_.host.typing = slots_ != NoSlots && step_ == Typing;
 }
 
 void Panel::drawSlots(Canvas& c) {

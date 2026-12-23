@@ -136,7 +136,7 @@ void Host::pump() {
                         latched_.enter = true;
                         break;
                     case SDLK_P:
-                        pauseKey_ = !pauseKey_;
+                        if (!typing) pauseKey_ = !pauseKey_;
                         break;
                 }
                 latched_.keys.set(pcKey(e.key.scancode));
