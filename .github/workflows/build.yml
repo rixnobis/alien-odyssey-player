@@ -16,6 +16,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+      - name: No include through ..
+        run: |
+          ! git grep -nE '#\s*include\s*"(.*/)?\.\./'
       - name: Install packages
         run: |
           sudo apt-get update

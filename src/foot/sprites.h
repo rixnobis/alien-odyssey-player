@@ -4,8 +4,8 @@
 #include <array>
 #include <string>
 
-#include "../picture.h"
-#include "../program.h"
+#include "picture.h"
+#include "program.h"
 
 namespace foot {
 

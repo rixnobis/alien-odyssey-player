@@ -6,7 +6,7 @@
 #include <map>
 #include <stdexcept>
 
-#include "../program.h"
+#include "program.h"
 #include "mesh.h"
 
 namespace foot {

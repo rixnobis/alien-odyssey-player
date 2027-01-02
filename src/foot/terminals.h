@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "../film.h"
+#include "film.h"
 #include "controls.h"
 #include "sprites.h"
 #include "world.h"

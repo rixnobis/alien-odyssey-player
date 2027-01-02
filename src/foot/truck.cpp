@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <array>
 
-#include "../film.h"
+#include "film.h"
 #include "sprites.h"
 
 namespace foot {

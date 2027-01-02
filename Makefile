@@ -26,7 +26,7 @@ CXXFLAGS += -std=c++2b
 CXXFLAGS += -Wframe-larger-than=100000
 CFLAGS += -std=c11
 CPPFLAGS += -g -MMD -MP
-CPPFLAGS += -I$(IMGUI_DIR) -I$(IMGUI_DIR)/backends -Ithird_party/Nuked-OPL3 -Ithird_party/TinySoundFont
+CPPFLAGS += -Isrc -I$(IMGUI_DIR) -I$(IMGUI_DIR)/backends -Ithird_party/Nuked-OPL3 -Ithird_party/TinySoundFont
 CPPFLAGS += -Wall -Wextra
 OPT_Release := -O2
 OPT_Debug := -O0
