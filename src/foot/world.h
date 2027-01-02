@@ -7,7 +7,7 @@
 #include <memory>
 #include <string>
 
-#include "../stage.h"
+#include "stage.h"
 #include "level.h"
 #include "models.h"
 #include "roomfiles.h"

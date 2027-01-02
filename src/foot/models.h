@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "../data.h"
+#include "data.h"
 #include "fixed.h"
 
 namespace foot {

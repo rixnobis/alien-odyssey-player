@@ -3,7 +3,7 @@
 #pragma once
 #include <vector>
 
-#include "../picture.h"
+#include "picture.h"
 #include "models.h"
 
 namespace foot {

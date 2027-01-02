@@ -4,8 +4,8 @@
 #include <string>
 #include <vector>
 
-#include "../audio.h"
-#include "../picture.h"
+#include "audio.h"
+#include "picture.h"
 
 namespace foot {
 

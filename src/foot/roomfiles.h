@@ -5,8 +5,8 @@
 #include <string>
 #include <vector>
 
-#include "../data.h"
-#include "../picture.h"
+#include "data.h"
+#include "picture.h"
 #include "render.h"
 
 namespace foot {
